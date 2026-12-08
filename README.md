@@ -67,7 +67,3 @@ Ler e pesquisar é livre. Tudo que grava algo no banco pede login.
 A definir.
 
 <!-- Preencher quando a stack estiver escolhida: front-end, back-end, banco de dados e a API de dados musicais (precisa fornecer trechos de áudio). -->
-
-## Autor
-
-[Anriu](https://github.com/Anriu)
