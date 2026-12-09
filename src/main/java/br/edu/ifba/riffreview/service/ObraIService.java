@@ -1,0 +1,13 @@
+package br.edu.ifba.riffreview.service;
+
+import br.edu.ifba.riffreview.dto.ObraResponseDTO;
+
+import java.util.List;
+
+/** Contrato da camada de regras de negócio de Obras musicais. */
+public interface ObraIService {
+
+    List<ObraResponseDTO> findAll();
+
+    ObraResponseDTO findById(Long id);
+}

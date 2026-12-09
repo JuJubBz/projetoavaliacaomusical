@@ -1,0 +1,32 @@
+package br.edu.ifba.riffreview.controller;
+
+import br.edu.ifba.riffreview.dto.ObraResponseDTO;
+import br.edu.ifba.riffreview.service.ObraIService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+/**
+ * Endpoints REST de Obras musicais (músicas, álbuns e artistas avaliáveis).
+ * Base: /api/obras
+ */
+@RestController
+@RequestMapping(path = "/api/obras", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiredArgsConstructor
+public class ObraController {
+
+    private final ObraIService obraService;
+
+    @GetMapping
+    public ResponseEntity<List<ObraResponseDTO>> findAll() {
+        return ResponseEntity.ok(obraService.findAll());
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ObraResponseDTO> findById(@PathVariable Long id) {
+        return ResponseEntity.ok(obraService.findById(id));
+    }
+}

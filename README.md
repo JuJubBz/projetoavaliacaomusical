@@ -2,7 +2,7 @@
 
 Plataforma web de avaliações musicais. Cada opinião sobre uma música, álbum ou artista vira um card, exibido numa grade de alturas variadas no estilo do Pinterest.
 
-> Status: em planejamento. Este repositório ainda não tem código; o README descreve a proposta e a estrutura de telas.
+> Status: MVP estruturado (Backend Spring Boot + Frontend React Mobile First). O repositório contém a API REST refatorada e todas as telas do fluxo em React prontas para evolução da equipe.
 
 ## Diferenciais
 
@@ -64,6 +64,33 @@ Ler e pesquisar é livre. Tudo que grava algo no banco pede login.
 
 ## Tecnologias
 
-A definir.
+- **Back-end:** Java 21, Spring Boot 4.2, Spring Web MVC, Spring Data JPA, Bean Validation, Lombok e banco H2 em memória (`br.edu.ifba.riffreview`).
+- **Front-end:** React 19, Vite, JavaScript (ES Modules), HTML5 e CSS3 puro com abordagem **Mobile First**.
 
-<!-- Preencher quando a stack estiver escolhida: front-end, back-end, banco de dados e a API de dados musicais (precisa fornecer trechos de áudio). -->
+## O que foi implementado
+
+### Back-end (`src/main/java/br/edu/ifba/riffreview`)
+- **Entidades e Repositórios:** `Usuario`, `Artista`, `Obra` (`MUSICA`, `ALBUM`, `ARTISTA`) e `Avaliacao`.
+- **DTOs, Mappers e Services:** separação em camadas com tratamento centralizado de erros (`GlobalExceptionHandler` + `ApiError`) e CORS liberado para `http://localhost:5173`.
+- **Endpoints principais:**
+  - `GET/POST/PUT/DELETE /api/avaliacoes` e `POST /api/avaliacoes/{id}/curtir`
+  - `GET /api/artistas` e `GET /api/artistas/{id}`
+  - `GET /api/obras` e `GET /api/obras/{id}`
+  - `GET /api/busca?q=...`
+  - `GET/POST/PUT/DELETE /api/usuarios` e `POST /api/usuarios/login`
+- **Seed inicial (`DadosIniciais`):** popula usuários (ex.: `duda@riffreview.com`), artistas, obras e 22 avaliações ao iniciar.
+
+### Front-end (`src/`)
+- **Estilos e Tokens (`src/styles/`):** `tokens.css` e `global.css` seguindo a paleta (`#15803D`, `#FFFFFF`, `#111111`).
+- **Serviços e Contexto:** `src/services/api.js` e `src/context/AuthContext.jsx` (controle de visitante vs logado com continuação da ação após login).
+- **Componentes (`src/components/`):** `Header`, `BottomNav`, `MasonryGrid`, `ReviewCard`, `CardModal` (Card aberto com player placeholder) e `LoginModal` (Popup de login/cadastro).
+- **Páginas (`src/pages/`):** `HomePage`, `ExplorePage`, `SearchPage`, `ProfilePage`, `ArtistPage` e `CreateReviewPage`.
+
+## Como executar
+
+### Opção rápida (Windows)
+Dê um duplo clique no arquivo **`iniciar-riffreview.bat`** na raiz do projeto. Ele inicia automaticamente o back-end (`http://localhost:8080`) e o front-end (`http://localhost:5173`) em janelas separadas.
+
+### Opção manual
+1. **Back-end:** `./mvnw.cmd spring-boot:run`
+2. **Front-end:** `npm install` (na primeira vez) e `npm run dev`

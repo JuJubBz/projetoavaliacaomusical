@@ -1,0 +1,111 @@
+package br.edu.ifba.riffreview.service;
+
+import br.edu.ifba.riffreview.dto.AvaliacaoRequestDTO;
+import br.edu.ifba.riffreview.dto.AvaliacaoResponseDTO;
+import br.edu.ifba.riffreview.dto.AvaliacaoUpdateRequestDTO;
+import br.edu.ifba.riffreview.entity.Avaliacao;
+import br.edu.ifba.riffreview.entity.Obra;
+import br.edu.ifba.riffreview.entity.TipoObra;
+import br.edu.ifba.riffreview.entity.Usuario;
+import br.edu.ifba.riffreview.exception.RecursoNaoEncontradoException;
+import br.edu.ifba.riffreview.mapper.AvaliacaoMapper;
+import br.edu.ifba.riffreview.repository.AvaliacaoRepository;
+import br.edu.ifba.riffreview.repository.ObraRepository;
+import br.edu.ifba.riffreview.repository.UsuarioRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * Regras de negócio das Avaliações (Cards do Início, Explorar, Card Aberto e Perfil).
+ */
+@Service
+@RequiredArgsConstructor
+public class AvaliacaoService implements AvaliacaoIService {
+
+    private final AvaliacaoRepository avaliacaoRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final ObraRepository obraRepository;
+    private final AvaliacaoMapper avaliacaoMapper;
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AvaliacaoResponseDTO> listar(TipoObra tipo, String genero, Integer notaMin, String ordem) {
+        String generoLimpo = (genero == null || genero.isBlank()) ? null : genero.trim();
+        Sort sort = "mais_votadas".equalsIgnoreCase(ordem)
+                ? Sort.by(Sort.Direction.DESC, "curtidas", "criadoEm")
+                : Sort.by(Sort.Direction.DESC, "criadoEm");
+
+        return avaliacaoMapper.toResponseList(
+                avaliacaoRepository.filtrar(tipo, generoLimpo, notaMin, sort));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AvaliacaoResponseDTO findById(Long id) {
+        return avaliacaoMapper.toResponse(buscarOuFalhar(id));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AvaliacaoResponseDTO> findByAutorId(Long autorId) {
+        return avaliacaoMapper.toResponseList(avaliacaoRepository.findByAutorIdOrderByCriadoEmDesc(autorId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AvaliacaoResponseDTO> findByObraId(Long obraId) {
+        return avaliacaoMapper.toResponseList(avaliacaoRepository.findByObraIdOrderByCriadoEmDesc(obraId));
+    }
+
+    @Override
+    @Transactional
+    public AvaliacaoResponseDTO save(AvaliacaoRequestDTO dto) {
+        Usuario autor = usuarioRepository.findById(dto.autorId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Autor não encontrado: " + dto.autorId()));
+        Obra obra = obraRepository.findById(dto.obraId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Obra não encontrada: " + dto.obraId()));
+
+        Avaliacao nova = new Avaliacao();
+        nova.setAutor(autor);
+        nova.setObra(obra);
+        nova.setNota(dto.nota());
+        nova.setTexto(dto.texto().trim());
+        nova.setCurtidas(0);
+        nova.setCriadoEm(LocalDateTime.now());
+
+        return avaliacaoMapper.toResponse(avaliacaoRepository.save(nova));
+    }
+
+    @Override
+    @Transactional
+    public AvaliacaoResponseDTO update(AvaliacaoUpdateRequestDTO dto) {
+        Avaliacao existente = buscarOuFalhar(dto.id());
+        existente.setNota(dto.nota());
+        existente.setTexto(dto.texto().trim());
+        return avaliacaoMapper.toResponse(avaliacaoRepository.save(existente));
+    }
+
+    @Override
+    @Transactional
+    public AvaliacaoResponseDTO curtir(Long id) {
+        Avaliacao existente = buscarOuFalhar(id);
+        existente.setCurtidas(existente.getCurtidas() + 1);
+        return avaliacaoMapper.toResponse(avaliacaoRepository.save(existente));
+    }
+
+    @Override
+    @Transactional
+    public void delete(Long id) {
+        avaliacaoRepository.delete(buscarOuFalhar(id));
+    }
+
+    private Avaliacao buscarOuFalhar(Long id) {
+        return avaliacaoRepository.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Avaliação não encontrada: " + id));
+    }
+}

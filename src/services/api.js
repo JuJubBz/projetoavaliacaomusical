@@ -1,0 +1,77 @@
+/**
+ * Camada de comunicação HTTP com o backend Java (Spring Boot em http://localhost:8080).
+ * Todas as requisições passam pela função request() para padronizar headers e erros (ApiError).
+ *
+ * Para alterar a URL da API em produção, defina VITE_API_URL no arquivo .env.
+ */
+
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
+
+async function request(endpoint, options = {}) {
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+    ...options,
+  });
+
+  if (response.status === 204) {
+    return null;
+  }
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const message = data?.message || `Erro na requisição (${response.status})`;
+    const error = new Error(message);
+    error.status = response.status;
+    error.details = data?.errors || [];
+    throw error;
+  }
+
+  return data;
+}
+
+export const api = {
+  // === Avaliações (Cards) ===
+  listarAvaliacoes: (filtros = {}) => {
+    const params = new URLSearchParams();
+    if (filtros.tipo) params.set('tipo', filtros.tipo);
+    if (filtros.genero) params.set('genero', filtros.genero);
+    if (filtros.notaMin) params.set('notaMin', filtros.notaMin);
+    if (filtros.ordem) params.set('ordem', filtros.ordem);
+    const query = params.toString() ? `?${params.toString()}` : '';
+    return request(`/avaliacoes${query}`);
+  },
+  buscarAvaliacaoPorId: (id) => request(`/avaliacoes/${id}`),
+  listarAvaliacoesPorAutor: (autorId) => request(`/avaliacoes/autor/${autorId}`),
+  listarAvaliacoesPorObra: (obraId) => request(`/avaliacoes/obra/${obraId}`),
+  criarAvaliacao: (payload) =>
+    request('/avaliacoes', { method: 'POST', body: JSON.stringify(payload) }),
+  atualizarAvaliacao: (payload) =>
+    request('/avaliacoes', { method: 'PUT', body: JSON.stringify(payload) }),
+  curtirAvaliacao: (id) =>
+    request(`/avaliacoes/${id}/curtir`, { method: 'POST' }),
+  excluirAvaliacao: (id) =>
+    request(`/avaliacoes/${id}`, { method: 'DELETE' }),
+
+  // === Obras (Músicas / Álbuns) ===
+  listarObras: () => request('/obras'),
+
+  // === Artistas (Perfil do Artista) ===
+  listarArtistas: () => request('/artistas'),
+  buscarArtistaDetalhe: (id) => request(`/artistas/${id}`),
+
+  // === Busca Global ===
+  buscar: (termo) => request(`/busca?q=${encodeURIComponent(termo || '')}`),
+
+  // === Usuários / Perfil Pessoal e Login ===
+  buscarUsuarioPorId: (id) => request(`/usuarios/${id}`),
+  cadastrarUsuario: (payload) =>
+    request('/usuarios', { method: 'POST', body: JSON.stringify(payload) }),
+  atualizarUsuario: (payload) =>
+    request('/usuarios', { method: 'PUT', body: JSON.stringify(payload) }),
+  loginPorEmail: (email) =>
+    request('/usuarios/login', { method: 'POST', body: JSON.stringify({ email }) }),
+};

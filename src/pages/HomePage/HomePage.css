@@ -1,0 +1,75 @@
+/* Tela Início (Mobile First) */
+.rr-hero-banner,
+.rr-logged-banner {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 18px 16px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.rr-hero-banner h1,
+.rr-logged-banner h2 {
+  margin: 0 0 6px;
+  font-size: 1.25rem;
+}
+
+.rr-hero-banner p,
+.rr-logged-banner p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.92rem;
+}
+
+.rr-guest-gate {
+  margin-top: 24px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 28px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.rr-guest-gate h3 {
+  margin: 0;
+}
+
+.rr-guest-gate p {
+  margin: 0;
+  max-width: 460px;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.rr-status-msg {
+  color: var(--color-text-muted);
+}
+
+.rr-status-error {
+  color: #991b1b;
+  background: #fee2e2;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+}
+
+@media (min-width: 768px) {
+  .rr-hero-banner,
+  .rr-logged-banner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24px 28px;
+  }
+
+  .rr-hero-banner h1 {
+    font-size: 1.55rem;
+  }
+}

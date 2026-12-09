@@ -1,0 +1,410 @@
+{
+  "info": {
+    "name": "PRG04API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "novoId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. GET findall (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('findall: status 200', () => pm.response.to.have.status(200));",
+              "pm.test('lista de ResponseDTO', () => { const l = pm.response.json(); pm.expect(l).to.be.an('array').that.is.not.empty; pm.expect(l[0]).to.have.keys('id','nome','email'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8080/usuarios/findall"
+      }
+    },
+    {
+      "name": "2. GET findbyid/1 (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('findbyid: status 200', () => pm.response.to.have.status(200));",
+              "pm.test('id = 1', () => pm.expect(pm.response.json().id).to.eql(1));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8080/usuarios/findbyid/1"
+      }
+    },
+    {
+      "name": "3. GET findbyid/999 (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('id inexistente: status 404', () => pm.response.to.have.status(404));",
+              "const e = pm.response.json();",
+              "pm.test('corpo no padrão ApiError', () => { pm.expect(e).to.include.keys('timestamp','status','error','message','path','errors'); pm.expect(e.status).to.eql(404); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8080/usuarios/findbyid/999"
+      }
+    },
+    {
+      "name": "4. GET findbyid/abc (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('id não numérico: status 400', () => pm.response.to.have.status(400));",
+              "const e = pm.response.json();",
+              "pm.test('corpo no padrão ApiError', () => { pm.expect(e).to.include.keys('timestamp','status','error','message','path','errors'); pm.expect(e.status).to.eql(400); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8080/usuarios/findbyid/abc"
+      }
+    },
+    {
+      "name": "5. GET rota inexistente (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('rota inexistente: status 404', () => pm.response.to.have.status(404));",
+              "const e = pm.response.json();",
+              "pm.test('corpo no padrão ApiError', () => { pm.expect(e).to.include.keys('timestamp','status','error','message','path','errors'); pm.expect(e.status).to.eql(404); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8080/usuarios/xyz"
+      }
+    },
+    {
+      "name": "6. POST save (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('save: status 201', () => pm.response.to.have.status(201));",
+              "const u = pm.response.json();",
+              "pm.test('ResponseDTO com id gerado', () => { pm.expect(u.id).to.be.a('number'); pm.expect(u).to.have.keys('id','nome','email'); });",
+              "pm.collectionVariables.set('novoId', u.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": "http://localhost:8080/usuarios/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nome\": \"Maria Teste\",\n  \"email\": \"maria@teste.com\"\n}"
+        }
+      }
+    },
+    {
+      "name": "7. POST save e-mail repetido (409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('e-mail repetido: status 409', () => pm.response.to.have.status(409));",
+              "const e = pm.response.json();",
+              "pm.test('corpo no padrão ApiError', () => { pm.expect(e).to.include.keys('timestamp','status','error','message','path','errors'); pm.expect(e.status).to.eql(409); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": "http://localhost:8080/usuarios/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nome\": \"Maria Teste\",\n  \"email\": \"maria@teste.com\"\n}"
+        }
+      }
+    },
+    {
+      "name": "8. POST save inválido (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('dados inválidos: status 400', () => pm.response.to.have.status(400));",
+              "const e = pm.response.json();",
+              "pm.test('corpo no padrão ApiError', () => { pm.expect(e).to.include.keys('timestamp','status','error','message','path','errors'); pm.expect(e.status).to.eql(400); });",
+              "pm.test('lista os campos inválidos', () => pm.expect(e.errors.length).to.be.at.least(2));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": "http://localhost:8080/usuarios/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nome\": \"\",\n  \"email\": \"invalido\"\n}"
+        }
+      }
+    },
+    {
+      "name": "9. POST save JSON malformado (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('JSON inválido: status 400', () => pm.response.to.have.status(400));",
+              "const e = pm.response.json();",
+              "pm.test('corpo no padrão ApiError', () => { pm.expect(e).to.include.keys('timestamp','status','error','message','path','errors'); pm.expect(e.status).to.eql(400); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": "http://localhost:8080/usuarios/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{ nome: "
+        }
+      }
+    },
+    {
+      "name": "10. PUT update (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('update: status 200', () => pm.response.to.have.status(200));",
+              "pm.test('nome atualizado', () => pm.expect(pm.response.json().nome).to.eql('Paulo Atualizado'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "url": "http://localhost:8080/usuarios/update",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": 1,\n  \"nome\": \"Paulo Atualizado\",\n  \"email\": \"paulo@ifba.edu.br\"\n}"
+        }
+      }
+    },
+    {
+      "name": "11. PUT update sem id (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('id ausente: status 400', () => pm.response.to.have.status(400));",
+              "const e = pm.response.json();",
+              "pm.test('corpo no padrão ApiError', () => { pm.expect(e).to.include.keys('timestamp','status','error','message','path','errors'); pm.expect(e.status).to.eql(400); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "url": "http://localhost:8080/usuarios/update",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nome\": \"Sem Id\",\n  \"email\": \"semid@teste.com\"\n}"
+        }
+      }
+    },
+    {
+      "name": "12. PUT update id inexistente (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('update inexistente: status 404', () => pm.response.to.have.status(404));",
+              "const e = pm.response.json();",
+              "pm.test('corpo no padrão ApiError', () => { pm.expect(e).to.include.keys('timestamp','status','error','message','path','errors'); pm.expect(e.status).to.eql(404); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "url": "http://localhost:8080/usuarios/update",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": 999,\n  \"nome\": \"Fantasma\",\n  \"email\": \"fantasma@teste.com\"\n}"
+        }
+      }
+    },
+    {
+      "name": "13. PUT update e-mail de outro usuário (409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('e-mail de outro usuário: status 409', () => pm.response.to.have.status(409));",
+              "const e = pm.response.json();",
+              "pm.test('corpo no padrão ApiError', () => { pm.expect(e).to.include.keys('timestamp','status','error','message','path','errors'); pm.expect(e.status).to.eql(409); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "url": "http://localhost:8080/usuarios/update",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": 1,\n  \"nome\": \"Paulo\",\n  \"email\": \"laise@exemplo.com\"\n}"
+        }
+      }
+    },
+    {
+      "name": "14. DELETE delete/{{novoId}} (204)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('delete: status 204', () => pm.response.to.have.status(204));",
+              "pm.test('sem corpo', () => pm.expect(pm.response.text()).to.eql(''));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "url": "http://localhost:8080/usuarios/delete/{{novoId}}"
+      }
+    },
+    {
+      "name": "15. DELETE de novo (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('delete inexistente: status 404', () => pm.response.to.have.status(404));",
+              "const e = pm.response.json();",
+              "pm.test('corpo no padrão ApiError', () => { pm.expect(e).to.include.keys('timestamp','status','error','message','path','errors'); pm.expect(e.status).to.eql(404); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "url": "http://localhost:8080/usuarios/delete/{{novoId}}"
+      }
+    },
+    {
+      "name": "16. GET findbyid/{{novoId}} após excluir (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('confirma exclusão: status 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8080/usuarios/findbyid/{{novoId}}"
+      }
+    }
+  ]
+}

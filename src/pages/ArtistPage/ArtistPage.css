@@ -1,0 +1,101 @@
+/* Tela Perfil do Artista (Mobile First) */
+.rr-artist-banner {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 18px 16px;
+  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rr-artist-photo {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.rr-artist-banner h1 {
+  margin: 8px 0 6px;
+  font-size: 1.5rem;
+}
+
+.rr-artist-bio {
+  margin: 0 0 10px;
+  color: var(--color-text-muted);
+  font-size: 0.94rem;
+}
+
+.rr-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 10px;
+  overflow-x: auto;
+}
+
+.rr-tab {
+  background: none;
+  border: 1px solid transparent;
+  padding: 8px 16px;
+  border-radius: var(--radius-full);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.rr-tab.active {
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.rr-artist-works {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.rr-work-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rr-work-cover {
+  width: 60px;
+  height: 60px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.rr-work-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+@media (min-width: 768px) {
+  .rr-artist-banner {
+    flex-direction: row;
+    align-items: center;
+    padding: 24px 28px;
+    gap: 24px;
+  }
+
+  .rr-artist-photo {
+    width: 120px;
+    height: 120px;
+  }
+
+  .rr-artist-works {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

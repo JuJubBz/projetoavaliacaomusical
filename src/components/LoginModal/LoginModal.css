@@ -1,0 +1,97 @@
+/* Popup de Login Mobile First */
+.rr-login-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background-color: rgba(17, 17, 17, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.rr-login-modal {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  background-color: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-modal);
+  padding: 24px 20px;
+}
+
+.rr-login-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.rr-login-title {
+  margin: 0 0 6px;
+  font-size: 1.25rem;
+}
+
+.rr-login-subtitle {
+  margin: 0 0 18px;
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+}
+
+.rr-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rr-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.rr-field input,
+.rr-field textarea,
+.rr-field select {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg);
+  font-weight: 400;
+}
+
+.rr-field input:focus,
+.rr-field textarea:focus,
+.rr-field select:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  background-color: var(--color-surface);
+}
+
+.rr-login-error {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background-color: #fee2e2;
+  color: #991b1b;
+  font-size: 0.84rem;
+}
+
+.rr-login-switch {
+  margin-top: 16px;
+  text-align: center;
+}
+
+.rr-login-switch button {
+  background: none;
+  border: none;
+  color: var(--color-primary);
+  font-weight: 600;
+  font-size: 0.88rem;
+}

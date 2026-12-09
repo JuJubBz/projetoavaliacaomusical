@@ -1,122 +1,139 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useState } from 'react';
+import { BottomNav } from './components/BottomNav/BottomNav';
+import { CardModal } from './components/CardModal/CardModal';
+import { Header } from './components/Header/Header';
+import { LoginModal } from './components/LoginModal/LoginModal';
+import { AuthProvider } from './context/AuthContext';
+import { ArtistPage } from './pages/ArtistPage/ArtistPage';
+import { CreateReviewPage } from './pages/CreateReviewPage/CreateReviewPage';
+import { ExplorePage } from './pages/ExplorePage/ExplorePage';
+import { HomePage } from './pages/HomePage/HomePage';
+import { ProfilePage } from './pages/ProfilePage/ProfilePage';
+import { SearchPage } from './pages/SearchPage/SearchPage';
+import { api } from './services/api';
 
-function App() {
-  const [count, setCount] = useState(0)
+/**
+ * Componente raiz do RiffReview.
+ * Centraliza a navegação entre as telas (Início, Explorar, Busca, Perfil pessoal,
+ * Perfil do artista, Criar avaliação) e os dois popups globais (Card aberto e Login).
+ */
+function RiffReviewApp() {
+  const [rota, setRota] = useState({ pagina: 'inicio', params: {} });
+  const [cardAberto, setCardAberto] = useState(null);
+  const [versaoFeed, setVersaoFeed] = useState(0);
+
+  const navegar = (pagina, params = {}) => {
+    setRota({ pagina, params });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleBuscar = (termo) => {
+    navegar('busca', { termo });
+  };
+
+  const handleCurtirCard = async (avaliacaoId) => {
+    try {
+      const atualizada = await api.curtirAvaliacao(avaliacaoId);
+      setVersaoFeed((v) => v + 1);
+      if (cardAberto && cardAberto.id === avaliacaoId) {
+        setCardAberto(atualizada);
+      }
+    } catch {
+      // Erros de API podem ser exibidos via toast no futuro
+    }
+  };
+
+  const renderPagina = () => {
+    switch (rota.pagina) {
+      case 'explorar':
+        return (
+          <ExplorePage
+            onAbrirCard={setCardAberto}
+            onCurtirCard={handleCurtirCard}
+            versaoFeed={versaoFeed}
+          />
+        );
+      case 'busca':
+        return (
+          <SearchPage
+            termoBusca={rota.params.termo}
+            onIrParaPerfil={(userId) => navegar('perfil', { userId })}
+            onIrParaArtista={(artistaId) => navegar('artista', { artistaId })}
+            onAvaliarObra={(obraId) => navegar('criar', { obraId })}
+          />
+        );
+      case 'perfil':
+        return (
+          <ProfilePage
+            userId={rota.params.userId}
+            onAbrirCard={setCardAberto}
+            onCurtirCard={handleCurtirCard}
+            versaoFeed={versaoFeed}
+          />
+        );
+      case 'artista':
+        return (
+          <ArtistPage
+            artistaId={rota.params.artistaId}
+            onAbrirCard={setCardAberto}
+            onCurtirCard={handleCurtirCard}
+            onAvaliarObra={(obraId) => navegar('criar', { obraId })}
+            versaoFeed={versaoFeed}
+          />
+        );
+      case 'criar':
+        return (
+          <CreateReviewPage
+            obraIdInicial={rota.params.obraId}
+            onPublicado={(userId) => {
+              setVersaoFeed((v) => v + 1);
+              navegar('perfil', { userId });
+            }}
+            onCancelar={() => navegar('inicio')}
+          />
+        );
+      case 'inicio':
+      default:
+        return (
+          <HomePage
+            onAbrirCard={setCardAberto}
+            onCurtirCard={handleCurtirCard}
+            navegar={navegar}
+            versaoFeed={versaoFeed}
+          />
+        );
+    }
+  };
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="rr-app">
+      <Header rotaAtual={rota.pagina} navegar={navegar} onBuscar={handleBuscar} />
 
-      <div className="ticks"></div>
+      <main className="app-main">{renderPagina()}</main>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      <BottomNav rotaAtual={rota.pagina} navegar={navegar} />
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      {/* Popup / Tela inteira de Card aberto */}
+      <CardModal
+        avaliacao={cardAberto}
+        onFechar={() => setCardAberto(null)}
+        onCurtir={handleCurtirCard}
+        onIrParaAutor={(userId) => navegar('perfil', { userId })}
+        onIrParaArtista={(artistaId) => navegar('artista', { artistaId })}
+        onAvaliarTambem={(obraId) => navegar('criar', { obraId })}
+        onSelecionarOutroCard={(outroCard) => setCardAberto(outroCard)}
+      />
+
+      {/* Popup de Login (só aparece quando visitante tenta gravar algo) */}
+      <LoginModal />
+    </div>
+  );
 }
 
-export default App
+export default function App() {
+  return (
+    <AuthProvider>
+      <RiffReviewApp />
+    </AuthProvider>
+  );
+}

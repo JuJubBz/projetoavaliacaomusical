@@ -1,0 +1,120 @@
+/* Header Mobile First */
+.rr-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.rr-header-inner {
+  max-width: 1440px;
+  margin: 0 auto;
+  min-height: var(--header-height);
+  padding: 8px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.rr-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--color-text);
+}
+
+.rr-logo-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: var(--color-primary);
+}
+
+.rr-desktop-nav {
+  display: none;
+}
+
+.rr-search-form {
+  order: 3;
+  flex: 1 1 100%;
+}
+
+.rr-search-input {
+  width: 100%;
+  padding: 9px 14px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg);
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.rr-search-input:focus {
+  border-color: var(--color-primary);
+  background-color: var(--color-surface);
+}
+
+.rr-header-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rr-btn-sm {
+  padding: 8px 14px;
+  font-size: 0.85rem;
+}
+
+.rr-avatar-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+/* Desktop: busca e navegação ficam na mesma linha */
+@media (min-width: 768px) {
+  .rr-header-inner {
+    flex-wrap: nowrap;
+    padding: 0 24px;
+    gap: 16px;
+  }
+
+  .rr-desktop-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .rr-nav-link {
+    background: none;
+    border: none;
+    padding: 8px 14px;
+    border-radius: var(--radius-full);
+    font-weight: 600;
+    color: var(--color-text-muted);
+  }
+
+  .rr-nav-link.active,
+  .rr-nav-link:hover {
+    background-color: var(--color-primary-soft);
+    color: var(--color-primary);
+  }
+
+  .rr-search-form {
+    order: 0;
+    flex: 1 1 auto;
+    max-width: 520px;
+  }
+}

@@ -1,0 +1,30 @@
+/*
+ * Design Tokens do RiffReview
+ * Identidade visual definida no README:
+ * - Verde #15803D como destaque (botões, estrelas, item ativo)
+ * - Branco nas superfícies e nos cards
+ * - Preto #111111 nos textos
+ */
+:root {
+  --color-primary: #15803d;
+  --color-primary-hover: #166534;
+  --color-primary-soft: #dcfce7;
+
+  --color-bg: #f8fafc;
+  --color-surface: #ffffff;
+  --color-border: #e2e8f0;
+
+  --color-text: #111111;
+  --color-text-muted: #52525b;
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-full: 9999px;
+
+  --shadow-card: 0 2px 10px rgba(17, 17, 17, 0.06);
+  --shadow-modal: 0 18px 48px rgba(17, 17, 17, 0.22);
+
+  --header-height: 64px;
+  --bottom-nav-height: 64px;
+}
