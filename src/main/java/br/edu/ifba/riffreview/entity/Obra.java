@@ -8,7 +8,7 @@ import lombok.Setter;
 
 /**
  * Entidade Obra: representa uma Música, Álbum ou registro de Artista avaliável.
- * Guarda a URL da capa e do trecho de áudio (preview) tocado ao abrir o card.
+ * Guarda a URL da capa e do trecho de áudio (preview de 30s do Deezer) tocado ao abrir o card.
  */
 @Entity
 @Table(name = "obras")
@@ -44,4 +44,12 @@ public class Obra {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "artista_id", nullable = false)
     private Artista artista;
+
+    @Column(name = "deezer_id")
+    private Long deezerId;
+
+    public Obra(Long id, String titulo, TipoObra tipo, String genero, Integer anoLancamento,
+                String capaUrl, String trechoAudioUrl, Artista artista) {
+        this(id, titulo, tipo, genero, anoLancamento, capaUrl, trechoAudioUrl, artista, null);
+    }
 }

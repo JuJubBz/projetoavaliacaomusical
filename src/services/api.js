@@ -58,6 +58,7 @@ export const api = {
 
   // === Obras (Músicas / Álbuns) ===
   listarObras: () => request('/obras'),
+  buscarObraPorId: (id) => request(`/obras/${id}`),
 
   // === Artistas (Perfil do Artista) ===
   listarArtistas: () => request('/artistas'),
@@ -65,6 +66,18 @@ export const api = {
 
   // === Busca Global ===
   buscar: (termo) => request(`/busca?q=${encodeURIComponent(termo || '')}`),
+
+  // === Integração Deezer ===
+  buscarDeezer: (termo, tipo = '') => {
+    const params = new URLSearchParams();
+    params.set('q', termo || '');
+    if (tipo) params.set('tipo', tipo);
+    return request(`/deezer/buscar?${params.toString()}`);
+  },
+  importarObraDeezer: (deezerItem) =>
+    request('/deezer/importar', { method: 'POST', body: JSON.stringify(deezerItem) }),
+  importarArtistaDeezer: (deezerItem) =>
+    request('/deezer/importar-artista', { method: 'POST', body: JSON.stringify(deezerItem) }),
 
   // === Usuários / Perfil Pessoal e Login ===
   buscarUsuarioPorId: (id) => request(`/usuarios/${id}`),

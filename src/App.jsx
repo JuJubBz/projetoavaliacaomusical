@@ -59,7 +59,7 @@ function RiffReviewApp() {
             termoBusca={rota.params.termo}
             onIrParaPerfil={(userId) => navegar('perfil', { userId })}
             onIrParaArtista={(artistaId) => navegar('artista', { artistaId })}
-            onAvaliarObra={(obraId) => navegar('criar', { obraId })}
+            onAvaliarObra={(obraId, obraInicial) => navegar('criar', { obraId, obraInicial })}
           />
         );
       case 'perfil':
@@ -85,6 +85,7 @@ function RiffReviewApp() {
         return (
           <CreateReviewPage
             obraIdInicial={rota.params.obraId}
+            obraInicial={rota.params.obraInicial}
             onPublicado={(userId) => {
               setVersaoFeed((v) => v + 1);
               navegar('perfil', { userId });

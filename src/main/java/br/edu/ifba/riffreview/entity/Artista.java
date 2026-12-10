@@ -33,4 +33,11 @@ public class Artista {
 
     @Column(length = 500)
     private String fotoUrl;
+
+    @Column(name = "deezer_id", unique = true)
+    private Long deezerId;
+
+    public Artista(Long id, String nome, String genero, String biografia, String fotoUrl) {
+        this(id, nome, genero, biografia, fotoUrl, null);
+    }
 }

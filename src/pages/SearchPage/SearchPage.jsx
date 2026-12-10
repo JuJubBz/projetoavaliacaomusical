@@ -1,31 +1,40 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 import './SearchPage.css';
 
 /**
- * Tela "Busca" (PDF pág. 3):
- * Encontra perfis pessoais, artistas, álbuns e músicas a partir da barra do topo.
+ * Tela "Busca":
+ * Encontra perfis pessoais, artistas, álbuns e músicas tanto no banco local
+ * quanto diretamente no catálogo do Deezer (com preview de áudio e avaliação direta).
  */
 export function SearchPage({ termoBusca, onIrParaPerfil, onIrParaArtista, onAvaliarObra }) {
+  const { exigirLogin } = useAuth();
   const [resultados, setResultados] = useState({ usuarios: [], artistas: [], obras: [] });
+  const [deezerResultados, setDeezerResultados] = useState([]);
   const [carregando, setCarregando] = useState(false);
+  const [importandoChave, setImportandoChave] = useState('');
+  const [tocandoUrl, setTocandoUrl] = useState('');
+  const audioRef = useRef(null);
 
   useEffect(() => {
     if (!termoBusca?.trim()) {
       setResultados({ usuarios: [], artistas: [], obras: [] });
+      setDeezerResultados([]);
       return;
     }
 
     let ativo = true;
     setCarregando(true);
 
-    api
-      .buscar(termoBusca)
-      .then((dados) => {
-        if (ativo) setResultados(dados);
-      })
-      .catch(() => {
-        if (ativo) setResultados({ usuarios: [], artistas: [], obras: [] });
+    Promise.all([
+      api.buscar(termoBusca).catch(() => ({ usuarios: [], artistas: [], obras: [] })),
+      api.buscarDeezer(termoBusca).catch(() => []),
+    ])
+      .then(([locais, deezer]) => {
+        if (!ativo) return;
+        setResultados(locais);
+        setDeezerResultados(deezer);
       })
       .finally(() => {
         if (ativo) setCarregando(false);
@@ -33,21 +42,125 @@ export function SearchPage({ termoBusca, onIrParaPerfil, onIrParaArtista, onAval
 
     return () => {
       ativo = false;
+      if (audioRef.current) {
+        audioRef.current.pause();
+        setTocandoUrl('');
+      }
     };
   }, [termoBusca]);
+
+  const togglePreview = (url) => {
+    if (!url) return;
+    if (tocandoUrl === url && audioRef.current) {
+      audioRef.current.pause();
+      setTocandoUrl('');
+      return;
+    }
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
+    const audio = new Audio(url);
+    audio.onended = () => setTocandoUrl('');
+    audio.play().catch(() => setTocandoUrl(''));
+    audioRef.current = audio;
+    setTocandoUrl(url);
+  };
+
+  const handleAvaliarDeezer = (item) => {
+    exigirLogin(async () => {
+      const chave = `${item.tipo}-${item.deezerId}`;
+      setImportandoChave(chave);
+      try {
+        const obraImportada = await api.importarObraDeezer(item);
+        onAvaliarObra(obraImportada.id, obraImportada);
+      } finally {
+        setImportandoChave('');
+      }
+    });
+  };
+
+  const handleAbrirArtistaDeezer = async (item) => {
+    const chave = `${item.tipo}-${item.deezerId}`;
+    setImportandoChave(chave);
+    try {
+      const artistaImportado = await api.importarArtistaDeezer(item);
+      onIrParaArtista(artistaImportado.id);
+    } finally {
+      setImportandoChave('');
+    }
+  };
 
   return (
     <section className="rr-search-page">
       <h1 className="page-title">Resultados para “{termoBusca || '...'}”</h1>
-      {carregando && <p>Buscando...</p>}
+      {carregando && <p>Buscando no RiffReview e no Deezer...</p>}
 
       {!carregando && (
         <div className="rr-search-groups">
-          {/* Artistas */}
+          {/* Catálogo Deezer */}
+          {deezerResultados.length > 0 && (
+            <div className="rr-search-group">
+              <h2>Catálogo Deezer ({deezerResultados.length})</h2>
+              <div className="rr-search-list">
+                {deezerResultados.map((item) => {
+                  const chave = `${item.tipo}-${item.deezerId}`;
+                  const ocupada = importandoChave === chave;
+                  return (
+                    <div key={chave} className="rr-search-item rr-search-item-row">
+                      <img
+                        src={item.capaUrl || 'https://picsum.photos/seed/music-placeholder/100/100'}
+                        alt={item.titulo}
+                        className="rr-search-thumb"
+                      />
+                      <div className="rr-search-info">
+                        <strong>{item.titulo}</strong>
+                        <span className="rr-muted">
+                          {item.artistaNome} • {item.tipo}
+                        </span>
+                      </div>
+                      <div className="rr-search-actions">
+                        {item.trechoAudioUrl && (
+                          <button
+                            type="button"
+                            className={`rr-play-mini-btn ${tocandoUrl === item.trechoAudioUrl ? 'playing' : ''}`}
+                            onClick={() => togglePreview(item.trechoAudioUrl)}
+                            title="Ouvir prévia de 30s"
+                            aria-label={`Ouvir prévia de ${item.titulo}`}
+                          >
+                            {tocandoUrl === item.trechoAudioUrl ? '⏸' : '▶'}
+                          </button>
+                        )}
+                        {item.tipo === 'ARTISTA' && (
+                          <button
+                            type="button"
+                            className="btn btn-outline rr-btn-sm"
+                            disabled={ocupada}
+                            onClick={() => handleAbrirArtistaDeezer(item)}
+                          >
+                            Ver perfil
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-primary rr-btn-sm"
+                          disabled={ocupada}
+                          onClick={() => handleAvaliarDeezer(item)}
+                        >
+                          {ocupada ? '...' : 'Avaliar'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Artistas locais */}
           <div className="rr-search-group">
-            <h2>Artistas ({resultados.artistas.length})</h2>
+            <h2>Artistas no RiffReview ({resultados.artistas.length})</h2>
             {resultados.artistas.length === 0 ? (
-              <p className="rr-muted">Nenhum artista encontrado.</p>
+              <p className="rr-muted">Nenhum artista local encontrado.</p>
             ) : (
               <div className="rr-search-list">
                 {resultados.artistas.map((art) => (
@@ -68,11 +181,11 @@ export function SearchPage({ termoBusca, onIrParaPerfil, onIrParaArtista, onAval
             )}
           </div>
 
-          {/* Álbuns e Músicas */}
+          {/* Álbuns e Músicas locais */}
           <div className="rr-search-group">
-            <h2>Álbuns e Músicas ({resultados.obras.length})</h2>
+            <h2>Álbuns e Músicas no RiffReview ({resultados.obras.length})</h2>
             {resultados.obras.length === 0 ? (
-              <p className="rr-muted">Nenhuma obra encontrada.</p>
+              <p className="rr-muted">Nenhuma obra local encontrada.</p>
             ) : (
               <div className="rr-search-list">
                 {resultados.obras.map((obra) => (
@@ -87,7 +200,7 @@ export function SearchPage({ termoBusca, onIrParaPerfil, onIrParaArtista, onAval
                     <button
                       type="button"
                       className="btn btn-outline rr-btn-sm"
-                      onClick={() => onAvaliarObra(obra.id)}
+                      onClick={() => exigirLogin(() => onAvaliarObra(obra.id, obra))}
                     >
                       Avaliar
                     </button>

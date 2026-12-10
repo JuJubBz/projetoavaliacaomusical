@@ -2,17 +2,21 @@ package br.edu.ifba.riffreview.config;
 
 import br.edu.ifba.riffreview.entity.*;
 import br.edu.ifba.riffreview.repository.*;
+import br.edu.ifba.riffreview.service.DeezerIService;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 
 import java.time.LocalDateTime;
 import java.util.List;
 
 /**
  * Popula o banco H2 em memória ao iniciar a aplicação com usuários, artistas,
- * obras e avaliações de exemplo para o RiffReview.
+ * obras e avaliações de exemplo para o RiffReview, enriquecendo capas e previews
+ * de áudio de 30s através da API pública do Deezer.
  */
+
 @Configuration
 public class DadosIniciais {
 
@@ -21,7 +25,8 @@ public class DadosIniciais {
             UsuarioRepository usuarioRepo,
             ArtistaRepository artistaRepo,
             ObraRepository obraRepo,
-            AvaliacaoRepository avaliacaoRepo) {
+            AvaliacaoRepository avaliacaoRepo,
+            DeezerIService deezerService) {
         return args -> {
             if (usuarioRepo.count() > 0) {
                 return;
@@ -52,7 +57,7 @@ public class DadosIniciais {
                     "Ícone de Minas Gerais e voz inconfundível do Clube da Esquina.",
                     "https://picsum.photos/seed/artista-milton/400/400"));
 
-            // 3. Obras (Álbuns e Músicas) - trechoAudioUrl aponta para placeholder / integração futura (ex.: Deezer/Spotify)
+            // 3. Obras (Álbuns e Músicas)
             Obra o1 = obraRepo.save(new Obra(null, "Construção", TipoObra.ALBUM, "MPB", 1971,
                     "https://picsum.photos/seed/capa-construcao/400/420", "", a1));
             Obra o2 = obraRepo.save(new Obra(null, "Cálice", TipoObra.MUSICA, "MPB", 1978,
@@ -65,6 +70,9 @@ public class DadosIniciais {
                     "https://picsum.photos/seed/capa-caju/400/440", "", a3));
             Obra o6 = obraRepo.save(new Obra(null, "Clube da Esquina", TipoObra.ALBUM, "MPB", 1972,
                     "https://picsum.photos/seed/capa-clube/400/380", "", a4));
+
+            // Enriquecimento automático via API pública do Deezer (capas oficiais + trechos de 30s)
+            List.of(o1, o2, o3, o4, o5, o6).forEach(deezerService::enriquecerObraExistente);
 
             // 4. Avaliações (Cards com textos de tamanhos variados para dar o efeito Pinterest)
             LocalDateTime agora = LocalDateTime.now();

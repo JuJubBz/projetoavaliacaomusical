@@ -4,10 +4,10 @@ import { api } from '../../services/api';
 import './CardModal.css';
 
 /**
- * Tela/Modal "Card aberto" (PDF pág. 3):
+ * Tela/Modal "Card aberto":
  * - No celular abre em tela inteira; no computador é um popup grande sobre a grade.
  * - Exibe texto completo, nota, autor, botões de voto/curtida.
- * - Toca um trecho da música avaliada (player placeholder se não houver URL real).
+ * - Toca um trecho de 30s da música avaliada via preview do Deezer.
  * - Botão "Avaliar também" para a mesma obra.
  * - Abaixo, lista mais avaliações da mesma música/álbum.
  */
@@ -22,11 +22,12 @@ export function CardModal({
 }) {
   const { exigirLogin } = useAuth();
   const [relacionadas, setRelacionadas] = useState([]);
-  const [tocandoPlaceholder, setTocandoPlaceholder] = useState(false);
+  const [erroAudio, setErroAudio] = useState(false);
 
   useEffect(() => {
     if (!avaliacao) return;
     let ativo = true;
+    setErroAudio(false);
 
     api
       .listarAvaliacoesPorObra(avaliacao.obraId)
@@ -41,7 +42,6 @@ export function CardModal({
 
     return () => {
       ativo = false;
-      setTocandoPlaceholder(false);
     };
   }, [avaliacao]);
 
@@ -73,7 +73,7 @@ export function CardModal({
         </button>
 
         <div className="rr-card-modal-grid">
-          {/* Coluna esquerda: Capa + Player do trecho */}
+          {/* Coluna esquerda: Capa + Player do trecho Deezer */}
           <div className="rr-card-modal-media">
             <img
               src={avaliacao.obraCapaUrl || 'https://picsum.photos/seed/music-placeholder/400/400'}
@@ -82,24 +82,24 @@ export function CardModal({
             />
 
             <div className="rr-audio-box">
-              <span className="rr-audio-label">Trecho da música avaliada</span>
-              {avaliacao.obraTrechoAudioUrl ? (
-                <audio controls autoPlay src={avaliacao.obraTrechoAudioUrl} className="rr-audio-el">
+              <span className="rr-audio-label">Prévia de 30s • Deezer</span>
+              {avaliacao.obraTrechoAudioUrl && !erroAudio ? (
+                <audio
+                  key={avaliacao.obraTrechoAudioUrl}
+                  controls
+                  autoPlay
+                  src={avaliacao.obraTrechoAudioUrl}
+                  className="rr-audio-el"
+                  onError={() => setErroAudio(true)}
+                >
                   Seu navegador não suporta áudio.
                 </audio>
               ) : (
                 <div className="rr-audio-placeholder">
-                  <button
-                    type="button"
-                    className="btn btn-primary rr-btn-sm"
-                    onClick={() => setTocandoPlaceholder((prev) => !prev)}
-                  >
-                    {tocandoPlaceholder ? '⏸ Pausar trecho' : '▶ Ouvir trecho (30s)'}
-                  </button>
                   <span className="rr-audio-note">
-                    {tocandoPlaceholder
-                      ? 'Reproduzindo preview (placeholder — conectar API musical)'
-                      : 'Preview pronto para integração de áudio'}
+                    {erroAudio
+                      ? 'Não foi possível carregar o preview desta faixa no momento.'
+                      : 'Trecho de áudio indisponível para esta obra.'}
                   </span>
                 </div>
               )}
