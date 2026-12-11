@@ -1,15 +1,35 @@
 import { Pause, Play } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { api } from '../../services/api';
 import styles from './CardModal.module.css';
 
 const formatar = (s) => `0:${String(Math.floor(s || 0)).padStart(2, '0')}`;
+const normalizar = (t = '') => t.trim().toLowerCase();
+
+/**
+ * Busca no Deezer um link novo de prévia para a faixa.
+ * Os links de prévia do Deezer expiram depois de um tempo, então o link salvo
+ * na avaliação pode não tocar mais. Prefere o resultado com o mesmo título da faixa.
+ */
+async function buscarPreviaNova(faixa, artista) {
+  const lista = (await api.buscarDeezer(`${faixa} ${artista || ''}`.trim(), 'MUSICA')) || [];
+  const comPrevia = lista.filter((item) => item.trechoAudioUrl);
+  const mesmoTitulo = comPrevia.find((item) => normalizar(item.titulo) === normalizar(faixa));
+  return (mesmoTitulo || comPrevia[0])?.trechoAudioUrl || null;
+}
 
 /**
  * Player do trecho de 30 s (prévia do Deezer).
- * Sem URL, ou se o áudio falhar, mostra o estado "Trecho indisponível".
+ * Se o link salvo falhar (ou não existir), busca um link novo uma vez antes de
+ * mostrar o estado "Trecho indisponível".
  */
-export function Player({ url, faixa }) {
+export function Player({ url, faixa, artista }) {
   const audio = useRef(null);
+  const tocarAoCarregar = useRef(false);
+  const [fonte, setFonte] = useState(url || null);
+  const renovou = useRef(false);
+  const buscandoRef = useRef(false);
+  const [buscando, setBuscando] = useState(false);
   const [tocando, setTocando] = useState(false);
   const [tempo, setTempo] = useState(0);
   const [duracao, setDuracao] = useState(30);
@@ -17,12 +37,50 @@ export function Player({ url, faixa }) {
 
   // Troca de card: para o áudio e zera o estado
   useEffect(() => {
+    setFonte(url || null);
+    renovou.current = false;
+    buscandoRef.current = false;
+    setBuscando(false);
     setTocando(false);
     setTempo(0);
     setFalhou(false);
-  }, [url]);
+    tocarAoCarregar.current = false;
+  }, [url, faixa]);
 
-  if (!url || falhou) {
+  // Depois de trocar o link por um novo, toca assim que o elemento recebe a fonte
+  useEffect(() => {
+    if (!fonte || !tocarAoCarregar.current || !audio.current) return;
+    tocarAoCarregar.current = false;
+    audio.current.load();
+    audio.current.play().catch(() => setFalhou(true));
+  }, [fonte]);
+
+  const renovarEtocar = async () => {
+    // Só tenta renovar uma vez (onError e play() podem falhar juntos)
+    if (renovou.current) {
+      if (!buscandoRef.current) setFalhou(true);
+      return;
+    }
+    renovou.current = true;
+    buscandoRef.current = true;
+    setBuscando(true);
+    try {
+      const nova = await buscarPreviaNova(faixa, artista);
+      if (!nova || nova === fonte) {
+        setFalhou(true);
+        return;
+      }
+      tocarAoCarregar.current = true;
+      setFonte(nova);
+    } catch {
+      setFalhou(true);
+    } finally {
+      buscandoRef.current = false;
+      setBuscando(false);
+    }
+  };
+
+  if (falhou || (!fonte && !faixa)) {
     return (
       <div className={`${styles.player} ${styles.playerIndisponivel}`}>
         <span className={styles.playBotao} aria-hidden="true">
@@ -37,9 +95,14 @@ export function Player({ url, faixa }) {
   }
 
   const alternar = () => {
+    if (buscando) return;
+    if (!fonte) {
+      renovarEtocar();
+      return;
+    }
     if (!audio.current) return;
     if (tocando) audio.current.pause();
-    else audio.current.play().catch(() => setFalhou(true));
+    else audio.current.play().catch(renovarEtocar);
   };
 
   const pular = (e) => {
@@ -50,27 +113,30 @@ export function Player({ url, faixa }) {
 
   return (
     <div className={styles.player}>
-      <audio
-        ref={audio}
-        src={url}
-        preload="none"
-        onPlay={() => setTocando(true)}
-        onPause={() => setTocando(false)}
-        onEnded={() => setTocando(false)}
-        onTimeUpdate={(e) => setTempo(e.currentTarget.currentTime)}
-        onLoadedMetadata={(e) => setDuracao(e.currentTarget.duration || 30)}
-        onError={() => setFalhou(true)}
-      />
+      {fonte && (
+        <audio
+          ref={audio}
+          src={fonte}
+          preload="none"
+          onPlay={() => setTocando(true)}
+          onPause={() => setTocando(false)}
+          onEnded={() => setTocando(false)}
+          onTimeUpdate={(e) => setTempo(e.currentTarget.currentTime)}
+          onLoadedMetadata={(e) => setDuracao(e.currentTarget.duration || 30)}
+          onError={renovarEtocar}
+        />
+      )}
       <button
         type="button"
         className={styles.playBotao}
         onClick={alternar}
         aria-label={tocando ? 'Pausar trecho' : 'Tocar trecho'}
+        disabled={buscando}
       >
         {tocando ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
       </button>
       <div className={styles.playerInfo}>
-        <strong>{faixa} · trecho</strong>
+        <strong>{buscando ? 'Carregando trecho...' : `${faixa} · trecho`}</strong>
         <div
           className={styles.progresso}
           onClick={pular}
