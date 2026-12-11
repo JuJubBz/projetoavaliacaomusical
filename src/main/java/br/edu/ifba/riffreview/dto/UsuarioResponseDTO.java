@@ -1,8 +1,7 @@
 package br.edu.ifba.riffreview.dto;
 
-/**
- * DTO de saída do usuário/perfil pessoal.
- */
+import java.time.LocalDateTime;
+
 public record UsuarioResponseDTO(
         Long id,
         String nome,
@@ -10,5 +9,7 @@ public record UsuarioResponseDTO(
         String bio,
         String artistasFavoritos,
         String albunsFavoritos,
-        String musicasFavoritas) {
+        String musicasFavoritas,
+        LocalDateTime termosAceitosEm,
+        String versaoTermosAceitos) {
 }

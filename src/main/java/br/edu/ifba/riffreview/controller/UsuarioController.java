@@ -1,6 +1,6 @@
 package br.edu.ifba.riffreview.controller;
 
-import br.edu.ifba.riffreview.dto.LoginRequestDTO;
+import br.edu.ifba.riffreview.dto.UsuarioLoginRequestDTO;
 import br.edu.ifba.riffreview.dto.UsuarioRequestDTO;
 import br.edu.ifba.riffreview.dto.UsuarioResponseDTO;
 import br.edu.ifba.riffreview.dto.UsuarioUpdateRequestDTO;
@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /**
- * Endpoints REST de Usuários / Perfil Pessoal e Login simplificado.
+ * Endpoints REST de Usuarios e Autenticacao.
  * Base: /api/usuarios
  */
 @RestController
@@ -36,24 +36,17 @@ public class UsuarioController {
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<UsuarioResponseDTO> save(@Valid @RequestBody UsuarioRequestDTO dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(usuarioService.save(dto));
+    public ResponseEntity<UsuarioResponseDTO> cadastrar(@Valid @RequestBody UsuarioRequestDTO dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(usuarioService.cadastrar(dto));
+    }
+
+    @PostMapping(path = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<UsuarioResponseDTO> login(@Valid @RequestBody UsuarioLoginRequestDTO dto) {
+        return ResponseEntity.ok(usuarioService.login(dto));
     }
 
     @PutMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<UsuarioResponseDTO> update(@Valid @RequestBody UsuarioUpdateRequestDTO dto) {
         return ResponseEntity.ok(usuarioService.update(dto));
-    }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        usuarioService.delete(id);
-        return ResponseEntity.noContent().build();
-    }
-
-    /** Autenticação simplificada por e-mail para o Popup de login do MVP. */
-    @PostMapping(path = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<UsuarioResponseDTO> login(@Valid @RequestBody LoginRequestDTO dto) {
-        return ResponseEntity.ok(usuarioService.login(dto));
     }
 }

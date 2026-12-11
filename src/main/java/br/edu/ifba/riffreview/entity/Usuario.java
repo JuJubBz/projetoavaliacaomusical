@@ -1,21 +1,18 @@
 package br.edu.ifba.riffreview.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/**
- * Entidade Usuario (perfil pessoal no RiffReview).
- * Nunca deve ser exposta diretamente nos controllers; a comunicação usa DTOs.
- */
+import java.time.LocalDateTime;
+
 @Entity
 @Table(name = "usuarios")
 @Getter
 @Setter
 @NoArgsConstructor
-@AllArgsConstructor
 public class Usuario {
 
     @Id
@@ -25,22 +22,39 @@ public class Usuario {
     @Column(nullable = false, length = 120)
     private String nome;
 
-    @Column(nullable = false, unique = true, length = 150)
+    @Column(nullable = false, unique = true, length = 180)
     private String email;
 
-    /** Resumo curto do gosto musical exibido no topo do Perfil pessoal. */
+    @JsonIgnore
+    @Column(name = "senha_hash", length = 120)
+    private String senhaHash;
+
     @Column(length = 400)
     private String bio;
 
-    /** Lista resumida (separada por vírgula) dos artistas favoritos para exibição no perfil. */
-    @Column(length = 300)
+    @Column(name = "artistas_favoritos", length = 300)
     private String artistasFavoritos;
 
-    /** Lista resumida dos álbuns favoritos para exibição no perfil. */
-    @Column(length = 300)
+    @Column(name = "albuns_favoritos", length = 300)
     private String albunsFavoritos;
 
-    /** Lista resumida das músicas favoritas para exibição no perfil. */
-    @Column(length = 300)
+    @Column(name = "musicas_favoritas", length = 300)
     private String musicasFavoritas;
+
+    @Column(name = "termos_aceitos_em")
+    private LocalDateTime termosAceitosEm;
+
+    @Column(name = "versao_termos_aceitos", length = 20)
+    private String versaoTermosAceitos;
+
+    @JsonIgnore
+    @Column(name = "tentativas_falhas_login", nullable = false)
+    private Integer tentativasFalhasLogin = 0;
+
+    @JsonIgnore
+    @Column(name = "bloqueado_ate")
+    private LocalDateTime bloqueadoAte;
+
+    @Column(name = "criado_em", nullable = false)
+    private LocalDateTime criadoEm = LocalDateTime.now();
 }

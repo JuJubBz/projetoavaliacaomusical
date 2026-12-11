@@ -24,3 +24,6 @@ target/
 *.njsproj
 *.sln
 *.sw?
+
+# Variaveis de ambiente (senhas locais)
+.env

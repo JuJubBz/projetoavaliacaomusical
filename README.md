@@ -78,7 +78,7 @@ Ler e pesquisar é livre. Tudo que grava algo no banco pede login.
   - `GET /api/obras` e `GET /api/obras/{id}`
   - `GET /api/busca?q=...`
   - `GET/POST/PUT/DELETE /api/usuarios` e `POST /api/usuarios/login`
-- **Seed inicial (`DadosIniciais`):** popula usuários (ex.: `duda@riffreview.com`), artistas, obras e 22 avaliações ao iniciar.
+
 
 ### Front-end (`src/`)
 - **Estilos e Tokens (`src/styles/`):** `tokens.css` e `global.css` seguindo a paleta (`#15803D`, `#FFFFFF`, `#111111`).

@@ -3,13 +3,17 @@ package br.edu.ifba.riffreview.service;
 import br.edu.ifba.riffreview.dto.AvaliacaoResponseDTO;
 import br.edu.ifba.riffreview.dto.DeezerFaixaDTO;
 import br.edu.ifba.riffreview.dto.ObraDetalheResponseDTO;
+import br.edu.ifba.riffreview.dto.ObraManualRequestDTO;
 import br.edu.ifba.riffreview.dto.ObraResponseDTO;
+import br.edu.ifba.riffreview.entity.Artista;
 import br.edu.ifba.riffreview.entity.Avaliacao;
 import br.edu.ifba.riffreview.entity.Obra;
 import br.edu.ifba.riffreview.entity.TipoObra;
 import br.edu.ifba.riffreview.exception.RecursoNaoEncontradoException;
+import br.edu.ifba.riffreview.exception.RegraNegocioException;
 import br.edu.ifba.riffreview.mapper.AvaliacaoMapper;
 import br.edu.ifba.riffreview.mapper.ObraMapper;
+import br.edu.ifba.riffreview.repository.ArtistaRepository;
 import br.edu.ifba.riffreview.repository.AvaliacaoRepository;
 import br.edu.ifba.riffreview.repository.ObraRepository;
 import lombok.RequiredArgsConstructor;
@@ -21,12 +25,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Regras de negócio para consulta de Obras (Músicas, Álbuns e Artistas avaliáveis). */
+/** Regras de negócio para consulta e cadastro de Obras (Músicas, Álbuns e Artistas avaliáveis). */
 @Service
 @RequiredArgsConstructor
 public class ObraService implements ObraIService {
 
     private final ObraRepository obraRepository;
+    private final ArtistaRepository artistaRepository;
     private final AvaliacaoRepository avaliacaoRepository;
     private final ObraMapper obraMapper;
     private final AvaliacaoMapper avaliacaoMapper;
@@ -64,7 +69,6 @@ public class ObraService implements ObraIService {
 
         List<Avaliacao> listaBruta = avaliacaoRepository.findByObraIdOrderByCriadoEmDesc(id);
 
-        // Distribuição das notas de 5 até 1 estrela (RF30)
         Map<Integer, Long> distribuicao = new LinkedHashMap<>();
         for (int estrela = 5; estrela >= 1; estrela--) {
             final int alvo = estrela;
@@ -72,7 +76,6 @@ public class ObraService implements ObraIService {
             distribuicao.put(estrela, qtd);
         }
 
-        // Ordenação das avaliações recebidas
         List<Avaliacao> listaOrdenada = "mais_votadas".equalsIgnoreCase(ordem)
                 ? listaBruta.stream()
                         .sorted(Comparator.comparing(Avaliacao::getCurtidas, Comparator.nullsFirst(Comparator.reverseOrder()))
@@ -82,12 +85,47 @@ public class ObraService implements ObraIService {
 
         List<AvaliacaoResponseDTO> avaliacoesDto = avaliacaoMapper.toResponseList(listaOrdenada);
 
-        // Lista de faixas quando for ÁLBUM com deezerId vinculado
         List<DeezerFaixaDTO> faixas = (obra.getTipo() == TipoObra.ALBUM && obra.getDeezerId() != null)
                 ? deezerService.buscarFaixasDoAlbum(obra.getDeezerId())
                 : List.of();
 
         return new ObraDetalheResponseDTO(obraDto, distribuicao, faixas, avaliacoesDto);
+    }
+
+    @Override
+    @Transactional
+    public ObraResponseDTO cadastrarManual(ObraManualRequestDTO dto) {
+        if (dto.tipo() == TipoObra.ARTISTA) {
+            throw new RegraNegocioException("Escolha ÁLBUM ou MÚSICA para cadastrar uma obra.");
+        }
+
+        String nomeArtista = dto.artistaNome().trim();
+        String generoLimpo = (dto.genero() == null || dto.genero().isBlank()) ? "Música" : dto.genero().trim();
+        String capaLimpa = (dto.capaUrl() == null || dto.capaUrl().isBlank())
+                ? "https://picsum.photos/seed/" + Math.abs(dto.titulo().hashCode()) + "/500/500"
+                : dto.capaUrl().trim();
+
+        Artista artista = artistaRepository.findFirstByNomeIgnoreCase(nomeArtista)
+                .orElseGet(() -> {
+                    Artista novoArtista = new Artista();
+                    novoArtista.setNome(nomeArtista);
+                    novoArtista.setGenero(generoLimpo);
+                    novoArtista.setBiografia("Artista cadastrado na comunidade RiffReview.");
+                    novoArtista.setFotoUrl(capaLimpa);
+                    return artistaRepository.save(novoArtista);
+                });
+
+        Obra novaObra = new Obra();
+        novaObra.setTitulo(dto.titulo().trim());
+        novaObra.setTipo(dto.tipo());
+        novaObra.setGenero(generoLimpo);
+        novaObra.setAnoLancamento(dto.anoLancamento());
+        novaObra.setCapaUrl(capaLimpa);
+        novaObra.setTrechoAudioUrl("");
+        novaObra.setArtista(artista);
+
+        Obra salva = obraRepository.save(novaObra);
+        return obraMapper.toResponse(salva, 0.0, 0L);
     }
 
     private Obra buscarOuFalhar(Long id) {

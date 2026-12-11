@@ -1,6 +1,7 @@
 package br.edu.ifba.riffreview.service;
 
 import br.edu.ifba.riffreview.dto.ObraDetalheResponseDTO;
+import br.edu.ifba.riffreview.dto.ObraManualRequestDTO;
 import br.edu.ifba.riffreview.dto.ObraResponseDTO;
 
 import java.util.List;
@@ -13,4 +14,6 @@ public interface ObraIService {
     ObraResponseDTO findById(Long id);
 
     ObraDetalheResponseDTO findDetalheById(Long id, String ordem);
+
+    ObraResponseDTO cadastrarManual(ObraManualRequestDTO dto);
 }

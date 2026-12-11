@@ -36,7 +36,7 @@ public class AvaliacaoService implements AvaliacaoIService {
     @Override
     @Transactional(readOnly = true)
     public List<AvaliacaoResponseDTO> listar(TipoObra tipo, String genero, Integer notaMin, String ordem) {
-        String generoLimpo = (genero == null || genero.isBlank()) ? null : genero.trim();
+        String generoLimpo = (genero == null || genero.isBlank()) ? "" : genero.trim();
         Sort sort = "mais_votadas".equalsIgnoreCase(ordem)
                 ? Sort.by(Sort.Direction.DESC, "curtidas", "criadoEm")
                 : Sort.by(Sort.Direction.DESC, "criadoEm");

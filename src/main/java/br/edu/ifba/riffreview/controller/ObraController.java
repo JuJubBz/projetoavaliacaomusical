@@ -1,9 +1,12 @@
 package br.edu.ifba.riffreview.controller;
 
 import br.edu.ifba.riffreview.dto.ObraDetalheResponseDTO;
+import br.edu.ifba.riffreview.dto.ObraManualRequestDTO;
 import br.edu.ifba.riffreview.dto.ObraResponseDTO;
 import br.edu.ifba.riffreview.service.ObraIService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -36,5 +39,10 @@ public class ObraController {
             @PathVariable Long id,
             @RequestParam(defaultValue = "recentes") String ordem) {
         return ResponseEntity.ok(obraService.findDetalheById(id, ordem));
+    }
+
+    @PostMapping(path = "/manual", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ObraResponseDTO> cadastrarManual(@Valid @RequestBody ObraManualRequestDTO dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(obraService.cadastrarManual(dto));
     }
 }

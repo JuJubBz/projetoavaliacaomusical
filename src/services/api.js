@@ -1,8 +1,6 @@
 /**
  * Camada de comunicação HTTP com o backend Java (Spring Boot em http://localhost:8080).
  * Todas as requisições passam pela função request() para padronizar headers e erros (ApiError).
- *
- * Para alterar a URL da API em produção, defina VITE_API_URL no arquivo .env.
  */
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
@@ -65,6 +63,8 @@ export const api = {
   buscarObraPorId: (id) => request(`/obras/${id}`),
   buscarObraDetalhe: (id, ordem = 'recentes') =>
     request(`/obras/${id}/detalhe?ordem=${encodeURIComponent(ordem)}`),
+  cadastrarObraManual: (payload) =>
+    request('/obras/manual', { method: 'POST', body: JSON.stringify(payload) }),
 
   // === Artistas (Perfil do Artista) ===
   listarArtistas: () => request('/artistas'),
@@ -85,12 +85,12 @@ export const api = {
   importarArtistaDeezer: (deezerItem) =>
     request('/deezer/importar-artista', { method: 'POST', body: JSON.stringify(deezerItem) }),
 
-  // === Usuários / Perfil Pessoal e Login ===
+  // === Usuários / Perfil Pessoal e Login (BCrypt) ===
   buscarUsuarioPorId: (id) => request(`/usuarios/${id}`),
   cadastrarUsuario: (payload) =>
     request('/usuarios', { method: 'POST', body: JSON.stringify(payload) }),
   atualizarUsuario: (payload) =>
     request('/usuarios', { method: 'PUT', body: JSON.stringify(payload) }),
-  loginPorEmail: (email) =>
-    request('/usuarios/login', { method: 'POST', body: JSON.stringify({ email }) }),
+  login: (payload) =>
+    request('/usuarios/login', { method: 'POST', body: JSON.stringify(payload) }),
 };

@@ -1,269 +1,335 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 import './CreateReviewPage.css';
 
 /**
- * Tela "Criar avaliação":
- * - Permite buscar qualquer música, álbum ou artista diretamente no catálogo do Deezer
- *   (ou escolher entre obras já cadastradas).
- * - Exibe capa oficial e player de preview de 30s da obra selecionada antes de publicar.
- * - Salva a avaliação e redireciona para o Perfil pessoal.
+ * Tela "+ Avaliar" (RF16):
+ * - Busca álbuns, músicas e artistas reais no Deezer e importa para o Supabase PostgreSQL;
+ * - Também permite cadastrar manualmente um álbum ou música independente;
+ * - Publica a avaliação com nota de 1 a 5 estrelas e texto.
  */
 export function CreateReviewPage({ obraIdInicial, obraInicial, onPublicado, onCancelar }) {
-  const { usuario, exigirLogin } = useAuth();
-  const [obrasLocais, setObrasLocais] = useState([]);
+  const { usuario, abrirLogin } = useAuth();
+  const [modoObra, setModoObra] = useState('deezer'); // 'deezer' | 'manual'
   const [obraSelecionada, setObraSelecionada] = useState(obraInicial || null);
 
+  // Busca Deezer
   const [termoBusca, setTermoBusca] = useState('');
-  const [tipoFiltro, setTipoFiltro] = useState('');
   const [resultadosDeezer, setResultadosDeezer] = useState([]);
   const [buscando, setBuscando] = useState(false);
-  const [importando, setImportando] = useState(false);
+  const [importandoId, setImportandoId] = useState(null);
+  const [tocandoUrl, setTocandoUrl] = useState('');
+  const audioRef = useRef(null);
 
+  // Cadastro manual de álbum/música
+  const [manual, setManual] = useState({
+    titulo: '',
+    tipo: 'ALBUM',
+    artistaNome: '',
+    genero: '',
+    anoLancamento: '',
+    capaUrl: '',
+  });
+
+  // Dados da avaliação
   const [nota, setNota] = useState(5);
   const [texto, setTexto] = useState('');
+  const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
-  const [enviando, setEnviando] = useState(false);
 
-  // Carrega obras já existentes no banco local para sugestões iniciais
-  useEffect(() => {
-    api
-      .listarObras()
-      .then((lista) => setObrasLocais(lista))
-      .catch(() => setObrasLocais([]));
-  }, []);
-
-  // Caso venha de um Card aberto ("Avaliar também") ou Perfil do Artista
   useEffect(() => {
     if (obraInicial) {
       setObraSelecionada(obraInicial);
       return;
     }
-    if (!obraIdInicial) return;
-
-    api
-      .buscarObraPorId(obraIdInicial)
-      .then((obra) => setObraSelecionada(obra))
-      .catch(() => {});
+    if (obraIdInicial) {
+      api
+        .buscarObraPorId(obraIdInicial)
+        .then((obra) => setObraSelecionada(obra))
+        .catch(() => {});
+    }
   }, [obraIdInicial, obraInicial]);
 
-  // Busca com debounce na API do Deezer
   useEffect(() => {
-    const q = termoBusca.trim();
-    if (q.length < 2) {
-      setResultadosDeezer([]);
-      setBuscando(false);
-      return;
-    }
-
-    let ativo = true;
-    setBuscando(true);
-
-    const timer = setTimeout(() => {
-      api
-        .buscarDeezer(q, tipoFiltro)
-        .then((lista) => {
-          if (ativo) setResultadosDeezer(lista);
-        })
-        .catch(() => {
-          if (ativo) setResultadosDeezer([]);
-        })
-        .finally(() => {
-          if (ativo) setBuscando(false);
-        });
-    }, 350);
-
     return () => {
-      ativo = false;
-      clearTimeout(timer);
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
     };
-  }, [termoBusca, tipoFiltro]);
+  }, []);
 
-  const handleSelecionarDeezer = async (item) => {
+  const handleBuscarDeezer = async (e) => {
+    if (e) e.preventDefault();
+    if (!termoBusca.trim()) return;
     setErro('');
-    setImportando(true);
+    setBuscando(true);
     try {
-      const obraPersistida = await api.importarObraDeezer(item);
-      setObraSelecionada(obraPersistida);
-      setTermoBusca('');
-      setResultadosDeezer([]);
+      const lista = await api.buscarDeezer(termoBusca);
+      setResultadosDeezer(lista);
     } catch (err) {
-      setErro(err.message || 'Não foi possível carregar os detalhes desta obra no Deezer.');
+      setErro(err.message || 'Erro ao buscar no catálogo Deezer.');
     } finally {
-      setImportando(false);
+      setBuscando(false);
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const togglePreview = (url) => {
+    if (!url) return;
+    if (tocandoUrl === url && audioRef.current) {
+      audioRef.current.pause();
+      setTocandoUrl('');
+      return;
+    }
+    if (audioRef.current) audioRef.current.pause();
+    const audio = new Audio(url);
+    audio.onended = () => setTocandoUrl('');
+    audio.play().catch(() => setTocandoUrl(''));
+    audioRef.current = audio;
+    setTocandoUrl(url);
+  };
+
+  const handleSelecionarDeezer = async (item) => {
     setErro('');
-
-    if (!usuario) {
-      exigirLogin(() => {});
-      return;
-    }
-
-    if (!obraSelecionada?.id) {
-      setErro('Selecione uma música, álbum ou artista antes de publicar.');
-      return;
-    }
-
-    setEnviando(true);
+    setImportandoId(`${item.tipo}-${item.deezerId}`);
     try {
+      const obraSalva = await api.importarObraDeezer(item);
+      setObraSelecionada(obraSalva);
+    } catch (err) {
+      setErro(err.message || 'Não foi possível importar a obra.');
+    } finally {
+      setImportandoId(null);
+    }
+  };
+
+  const handlePublicar = async (e) => {
+    e.preventDefault();
+    if (!usuario) {
+      abrirLogin();
+      return;
+    }
+
+    setErro('');
+    setSalvando(true);
+
+    try {
+      let obraDestino = obraSelecionada;
+
+      if (!obraDestino && modoObra === 'manual') {
+        if (!manual.titulo.trim() || !manual.artistaNome.trim()) {
+          setErro('Informe o título da obra e o nome do artista.');
+          setSalvando(false);
+          return;
+        }
+        obraDestino = await api.cadastrarObraManual({
+          titulo: manual.titulo,
+          tipo: manual.tipo,
+          artistaNome: manual.artistaNome,
+          genero: manual.genero,
+          anoLancamento: manual.anoLancamento ? Number(manual.anoLancamento) : null,
+          capaUrl: manual.capaUrl,
+        });
+      }
+
+      if (!obraDestino?.id) {
+        setErro('Selecione um álbum/música do Deezer ou preencha o cadastro manual.');
+        setSalvando(false);
+        return;
+      }
+
       await api.criarAvaliacao({
         autorId: usuario.id,
-        obraId: Number(obraSelecionada.id),
+        obraId: obraDestino.id,
         nota: Number(nota),
         texto,
       });
+
       onPublicado(usuario.id);
     } catch (err) {
-      setErro(err.message || 'Erro ao publicar avaliação.');
+      setErro(err.message || 'Não foi possível publicar sua avaliação.');
     } finally {
-      setEnviando(false);
+      setSalvando(false);
     }
   };
 
   return (
-    <section className="rr-create-review">
+    <section className="rr-create-page">
+      <h1 className="page-title">Nova avaliação</h1>
+      <p className="rr-create-subtitle">
+        Escolha um álbum ou música do catálogo Deezer (ou cadastre manualmente) e publique sua nota.
+      </p>
+
       <div className="rr-create-card">
-        <h1 className="page-title">Criar avaliação</h1>
-        <p className="page-subtitle">
-          Busque qualquer música, álbum ou artista no Deezer, ouça o trecho e dê sua nota.
-        </p>
-
-        <form className="rr-create-form" onSubmit={handleSubmit}>
-          {/* Obra selecionada ou buscador Deezer */}
-          {obraSelecionada ? (
-            <div className="rr-selected-work">
-              <div className="rr-selected-work-top">
-                <img
-                  src={obraSelecionada.capaUrl || 'https://picsum.photos/seed/music-placeholder/200/200'}
-                  alt={obraSelecionada.titulo}
-                  className="rr-selected-work-cover"
-                />
-                <div className="rr-selected-work-info">
-                  <span className="rr-pill" style={{ alignSelf: 'flex-start' }}>
-                    {obraSelecionada.tipo} • {obraSelecionada.genero}
-                  </span>
-                  <strong>{obraSelecionada.titulo}</strong>
-                  <span>
-                    {obraSelecionada.artistaNome}
-                    {obraSelecionada.anoLancamento ? ` • ${obraSelecionada.anoLancamento}` : ''}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-outline rr-btn-sm"
-                  onClick={() => setObraSelecionada(null)}
-                >
-                  Trocar
-                </button>
-              </div>
-
-              {obraSelecionada.trechoAudioUrl && (
-                <audio
-                  controls
-                  src={obraSelecionada.trechoAudioUrl}
-                  className="rr-selected-audio"
-                >
-                  Seu navegador não suporta áudio.
-                </audio>
-              )}
+        {obraSelecionada ? (
+          <div className="rr-selected-work-box">
+            <img
+              src={obraSelecionada.capaUrl || 'https://picsum.photos/seed/music-placeholder/200/200'}
+              alt={obraSelecionada.titulo}
+            />
+            <div className="rr-selected-work-info">
+              <span className="rr-pill" style={{ width: 'fit-content' }}>
+                {obraSelecionada.tipo}
+              </span>
+              <strong>{obraSelecionada.titulo}</strong>
+              <span className="rr-muted">
+                {obraSelecionada.artistaNome} • {obraSelecionada.genero}
+              </span>
             </div>
-          ) : (
-            <div className="rr-deezer-search-box">
-              <label className="rr-field">
-                <span>Buscar obra no catálogo Deezer</span>
-                <input
-                  type="search"
-                  value={termoBusca}
-                  onChange={(e) => setTermoBusca(e.target.value)}
-                  placeholder="Digite o nome da música, álbum ou artista (ex.: Daft Punk, Djavan...)"
-                  disabled={importando}
-                />
-              </label>
+            <button
+              type="button"
+              className="btn btn-outline rr-btn-sm"
+              onClick={() => setObraSelecionada(null)}
+            >
+              Trocar obra
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="rr-source-tabs">
+              <button
+                type="button"
+                className={`rr-source-tab ${modoObra === 'deezer' ? 'active' : ''}`}
+                onClick={() => setModoObra('deezer')}
+              >
+                Buscar no Deezer
+              </button>
+              <button
+                type="button"
+                className={`rr-source-tab ${modoObra === 'manual' ? 'active' : ''}`}
+                onClick={() => setModoObra('manual')}
+              >
+                Cadastrar álbum/música manualmente
+              </button>
+            </div>
 
-              <div className="rr-type-pills" role="group" aria-label="Filtrar busca no Deezer">
-                {[
-                  { valor: '', label: 'Todos' },
-                  { valor: 'MUSICA', label: 'Músicas' },
-                  { valor: 'ALBUM', label: 'Álbuns' },
-                  { valor: 'ARTISTA', label: 'Artistas' },
-                ].map((opt) => (
-                  <button
-                    key={opt.label}
-                    type="button"
-                    className={`rr-type-pill ${tipoFiltro === opt.valor ? 'active' : ''}`}
-                    onClick={() => setTipoFiltro(opt.valor)}
-                  >
-                    {opt.label}
+            {modoObra === 'deezer' ? (
+              <>
+                <form className="rr-deezer-search-bar" onSubmit={handleBuscarDeezer}>
+                  <input
+                    type="text"
+                    placeholder="Digite o nome do álbum, música ou artista..."
+                    value={termoBusca}
+                    onChange={(e) => setTermoBusca(e.target.value)}
+                  />
+                  <button type="submit" className="btn btn-primary" disabled={buscando}>
+                    {buscando ? 'Buscando...' : 'Buscar'}
                   </button>
-                ))}
+                </form>
+
+                {resultadosDeezer.length > 0 && (
+                  <div className="rr-deezer-results">
+                    {resultadosDeezer.map((item) => {
+                      const chave = `${item.tipo}-${item.deezerId}`;
+                      return (
+                        <div key={chave} className="rr-deezer-option">
+                          <img
+                            src={item.capaUrl || 'https://picsum.photos/seed/music-placeholder/100/100'}
+                            alt={item.titulo}
+                          />
+                          <div className="rr-deezer-option-info">
+                            <strong>{item.titulo}</strong>
+                            <span>
+                              {item.artistaNome} • {item.tipo}
+                            </span>
+                          </div>
+                          {item.trechoAudioUrl && (
+                            <button
+                              type="button"
+                              className={`rr-play-mini-btn ${tocandoUrl === item.trechoAudioUrl ? 'playing' : ''}`}
+                              onClick={() => togglePreview(item.trechoAudioUrl)}
+                              title="Ouvir prévia de 30s"
+                            >
+                              {tocandoUrl === item.trechoAudioUrl ? '⏸' : '▶'}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-primary rr-btn-sm"
+                            disabled={importandoId === chave}
+                            onClick={() => handleSelecionarDeezer(item)}
+                          >
+                            {importandoId === chave ? '...' : 'Selecionar'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="rr-manual-grid">
+                <label className="rr-field">
+                  <span>Tipo</span>
+                  <select
+                    value={manual.tipo}
+                    onChange={(e) => setManual({ ...manual, tipo: e.target.value })}
+                  >
+                    <option value="ALBUM">Álbum / EP</option>
+                    <option value="MUSICA">Música / Single</option>
+                  </select>
+                </label>
+
+                <label className="rr-field">
+                  <span>Título *</span>
+                  <input
+                    type="text"
+                    placeholder="Ex.: Clube da Esquina"
+                    value={manual.titulo}
+                    onChange={(e) => setManual({ ...manual, titulo: e.target.value })}
+                  />
+                </label>
+
+                <label className="rr-field">
+                  <span>Artista / Banda *</span>
+                  <input
+                    type="text"
+                    placeholder="Ex.: Milton Nascimento & Lô Borges"
+                    value={manual.artistaNome}
+                    onChange={(e) => setManual({ ...manual, artistaNome: e.target.value })}
+                  />
+                </label>
+
+                <label className="rr-field">
+                  <span>Gênero</span>
+                  <input
+                    type="text"
+                    placeholder="Ex.: MPB, Rock, Hip-Hop..."
+                    value={manual.genero}
+                    onChange={(e) => setManual({ ...manual, genero: e.target.value })}
+                  />
+                </label>
+
+                <label className="rr-field">
+                  <span>Ano de lançamento</span>
+                  <input
+                    type="number"
+                    min="1900"
+                    max="2026"
+                    placeholder="Ex.: 1972"
+                    value={manual.anoLancamento}
+                    onChange={(e) => setManual({ ...manual, anoLancamento: e.target.value })}
+                  />
+                </label>
+
+                <label className="rr-field">
+                  <span>URL da capa (opcional)</span>
+                  <input
+                    type="url"
+                    placeholder="https://..."
+                    value={manual.capaUrl}
+                    onChange={(e) => setManual({ ...manual, capaUrl: e.target.value })}
+                  />
+                </label>
               </div>
+            )}
+          </>
+        )}
 
-              {(buscando || importando) && (
-                <p className="rr-muted">
-                  {importando ? 'Importando dados e preview do Deezer...' : 'Buscando no Deezer...'}
-                </p>
-              )}
-
-              {!buscando && !importando && resultadosDeezer.length > 0 && (
-                <div className="rr-deezer-results">
-                  {resultadosDeezer.map((item) => (
-                    <button
-                      key={`${item.tipo}-${item.deezerId}`}
-                      type="button"
-                      className="rr-deezer-option"
-                      onClick={() => handleSelecionarDeezer(item)}
-                    >
-                      <img
-                        src={item.capaUrl || 'https://picsum.photos/seed/music-placeholder/100/100'}
-                        alt={item.titulo}
-                        className="rr-deezer-option-cover"
-                      />
-                      <div className="rr-deezer-option-info">
-                        <strong>{item.titulo}</strong>
-                        <span>
-                          {item.artistaNome} • {item.tipo}
-                          {item.trechoAudioUrl ? ' • 🔊 Preview' : ''}
-                        </span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {!buscando && termoBusca.trim().length < 2 && obrasLocais.length > 0 && (
-                <div className="rr-deezer-results">
-                  {obrasLocais.map((obra) => (
-                    <button
-                      key={obra.id}
-                      type="button"
-                      className="rr-deezer-option"
-                      onClick={() => setObraSelecionada(obra)}
-                    >
-                      <img
-                        src={obra.capaUrl || 'https://picsum.photos/seed/music-placeholder/100/100'}
-                        alt={obra.titulo}
-                        className="rr-deezer-option-cover"
-                      />
-                      <div className="rr-deezer-option-info">
-                        <strong>{obra.titulo}</strong>
-                        <span>
-                          {obra.artistaNome} • {obra.tipo} (em destaque)
-                        </span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="rr-field">
-            <span>Nota (1 a 5 estrelas)</span>
+        <form onSubmit={handlePublicar} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div>
+            <span style={{ display: 'block', fontSize: '0.86rem', fontWeight: 600, marginBottom: 6 }}>
+              Sua nota
+            </span>
             <div className="rr-star-picker" role="radiogroup" aria-label="Nota em estrelas">
               {[1, 2, 3, 4, 5].map((valor) => (
                 <button
@@ -281,15 +347,15 @@ export function CreateReviewPage({ obraIdInicial, obraInicial, onPublicado, onCa
           </div>
 
           <label className="rr-field">
-            <span>Sua opinião</span>
+            <span>O que você achou dessa obra?</span>
             <textarea
               rows={5}
               required
               minLength={5}
               maxLength={1500}
+              placeholder="Escreva sua opinião sobre produção, letras, faixas favoritas..."
               value={texto}
               onChange={(e) => setTexto(e.target.value)}
-              placeholder="O que achou da produção, letra, melodia ou atmosfera?"
             />
           </label>
 
@@ -299,8 +365,8 @@ export function CreateReviewPage({ obraIdInicial, obraInicial, onPublicado, onCa
             <button type="button" className="btn btn-outline" onClick={onCancelar}>
               Cancelar
             </button>
-            <button type="submit" className="btn btn-primary" disabled={enviando || importando}>
-              {enviando ? 'Publicando...' : 'Publicar avaliação'}
+            <button type="submit" className="btn btn-primary" disabled={salvando}>
+              {salvando ? 'Publicando...' : 'Publicar avaliação'}
             </button>
           </div>
         </form>
