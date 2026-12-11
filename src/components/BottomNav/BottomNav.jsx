@@ -1,58 +1,55 @@
+import { Bell, Compass, House, LayoutGrid, LogIn, Plus, User, UserPlus } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import './BottomNav.css';
+import { useUi } from '../../context/UiContext';
+import styles from './BottomNav.module.css';
 
 /**
- * Barra de navegação inferior exclusiva para celular (Mobile First).
- * No desktop (>= 768px) ela é ocultada via CSS pois o Header assume a navegação.
+ * 5.2 · Barra inferior do celular, com 5 itens:
+ * Início, Explorar, "+" em destaque, Notificações (ou Entrar) e Perfil (ou Criar conta).
+ * No computador fica escondida; quem navega é o cabeçalho.
  */
 export function BottomNav({ rotaAtual, navegar }) {
-  const { usuario, exigirLogin } = useAuth();
+  const { usuario, estaLogado, exigirLogin } = useAuth();
+  const { avisar } = useUi();
 
-  const handlePerfil = () => {
-    exigirLogin((user) => navegar('perfil', { userId: user.id }));
-  };
+  const item = (ativo, Icone, rotulo, onClick) => (
+    <button
+      type="button"
+      className={`${styles.item} ${ativo ? styles.ativo : ''}`}
+      onClick={onClick}
+      aria-current={ativo ? 'page' : undefined}
+    >
+      <Icone size={22} aria-hidden="true" />
+      <span>{rotulo}</span>
+    </button>
+  );
 
-  const handleAvaliar = () => {
-    exigirLogin(() => navegar('criar'));
-  };
+  const ehMeuPerfil = estaLogado && (rotaAtual === 'perfil' || rotaAtual === 'configuracoes');
 
   return (
-    <nav className="rr-bottom-nav" aria-label="Navegação inferior">
-      <button
-        type="button"
-        className={`rr-bottom-item ${rotaAtual === 'inicio' ? 'active' : ''}`}
-        onClick={() => navegar('inicio')}
-      >
-        <span aria-hidden="true">🏠</span>
-        <span>Início</span>
-      </button>
+    <nav className={styles.barra} aria-label="Navegação inferior">
+      {item(rotaAtual === 'inicio', House, 'Início', () => navegar('inicio'))}
+      {item(rotaAtual === 'explorar', LayoutGrid, 'Explorar', () => navegar('explorar'))}
 
       <button
         type="button"
-        className={`rr-bottom-item ${rotaAtual === 'explorar' ? 'active' : ''}`}
-        onClick={() => navegar('explorar')}
+        className={styles.mais}
+        onClick={() => exigirLogin(() => navegar('criar'), 'avaliar')}
+        aria-label="Nova avaliação"
       >
-        <span aria-hidden="true">🧭</span>
-        <span>Explorar</span>
+        <Plus size={26} strokeWidth={2.4} />
       </button>
 
-      <button
-        type="button"
-        className={`rr-bottom-item ${rotaAtual === 'criar' ? 'active' : ''}`}
-        onClick={handleAvaliar}
-      >
-        <span aria-hidden="true">➕</span>
-        <span>Avaliar</span>
-      </button>
+      {estaLogado
+        ? item(false, Bell, 'Notificações', () => avisar('As notificações chegam na próxima etapa.'))
+        : item(false, LogIn, 'Entrar', () => navegar('entrar'))}
 
-      <button
-        type="button"
-        className={`rr-bottom-item ${rotaAtual === 'perfil' && usuario ? 'active' : ''}`}
-        onClick={handlePerfil}
-      >
-        <span aria-hidden="true">👤</span>
-        <span>Perfil</span>
-      </button>
+      {estaLogado
+        ? item(ehMeuPerfil, User, 'Perfil', () => navegar('perfil', { userId: usuario.id }))
+        : item(false, UserPlus, 'Criar conta', () => navegar('cadastro'))}
     </nav>
   );
 }
+
+// Compass fica disponível caso a equipe prefira esse ícone para Explorar
+export const IconeExplorarAlternativo = Compass;

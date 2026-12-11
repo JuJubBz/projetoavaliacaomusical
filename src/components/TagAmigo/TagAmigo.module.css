@@ -1,0 +1,16 @@
+.tag {
+  display: inline-block;
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--verde-100);
+  color: var(--verde-texto);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.autor {
+  background: var(--neutro-preto);
+  color: var(--neutro-branco);
+}

@@ -1,0 +1,113 @@
+.tela {
+  min-height: 100vh;
+  display: flex;
+  background: var(--neutro-branco);
+}
+
+.painel {
+  display: none;
+}
+
+.lado {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 20px 32px;
+}
+
+.logoCelular {
+  margin-bottom: 24px;
+}
+
+.conteudo {
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+@media (min-width: 900px) {
+  .painel {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    flex: 0 0 40%;
+    padding: 40px 48px;
+    background: var(--verde-900);
+    color: var(--texto-sobre-cor);
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .lado {
+    justify-content: center;
+    padding: 48px;
+  }
+
+  .logoCelular {
+    display: none;
+  }
+}
+
+.cards {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  margin: 32px 0;
+}
+
+.cardMini {
+  width: 150px;
+  margin: 0 -14px;
+  padding: 8px 8px 12px;
+  border-radius: 14px;
+  background: var(--neutro-branco);
+  color: var(--neutro-preto);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cardMini:nth-child(2) {
+  margin-top: -28px;
+  z-index: 1;
+}
+
+.cardCapa {
+  aspect-ratio: 1 / 1;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.disco {
+  width: 55%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.25)
+    radial-gradient(circle, #e8e6e1 0 17%, transparent 18%);
+}
+
+.cardTitulo {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cardEstrelas {
+  font-size: 11px;
+  color: var(--verde-link);
+  letter-spacing: 1px;
+}
+
+.frase {
+  margin: 0;
+  max-width: 340px;
+  font-family: var(--fonte-titulo);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+}

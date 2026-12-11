@@ -1,376 +1,483 @@
+import { Pause, Play, Search, Star } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { Capa } from '../../components/Capa/Capa';
+import { ReviewCard } from '../../components/ReviewCard/ReviewCard';
 import { useAuth } from '../../context/AuthContext';
-import { api } from '../../services/api';
-import './CreateReviewPage.css';
+import { useSocial } from '../../context/SocialContext';
+import { useUi } from '../../context/UiContext';
+import { GENEROS } from '../../data/exemplo';
+import * as dados from '../../services/dados';
+import { ROTULOS_NOTA, nomeDoTipo, nomePublico } from '../../utils/formatar';
+import styles from './CreateReviewPage.module.css';
+
+const MIN_TEXTO = 20;
+const MAX_TEXTO = 2000;
+const TAMANHO_MAX_IMAGEM = 5 * 1024 * 1024;
+
+const MANUAL_VAZIO = { titulo: '', tipo: 'ALBUM', artistaNome: '', genero: '', anoLancamento: '', capaUrl: '' };
+
+/** Transforma os campos da avaliação de volta na obra, para o modo de edição. */
+const obraDaAvaliacao = (a) => ({
+  id: a.obraId,
+  titulo: a.obraTitulo,
+  tipo: a.obraTipo,
+  genero: a.obraGenero,
+  capaUrl: a.obraCapaUrl,
+  cor: a.obraCor,
+  ano: a.obraAno,
+  faixa: a.obraFaixa,
+  trechoAudioUrl: a.obraTrechoAudioUrl,
+  artistaId: a.artistaId,
+  artistaNome: a.artistaNome,
+});
+
+function Passo({ numero, titulo, children }) {
+  return (
+    <section className={styles.passo} aria-labelledby={`passo-${numero}`}>
+      <h2 id={`passo-${numero}`} className={styles.passoTitulo}>
+        <span className={styles.numero}>{numero}</span>
+        {titulo}
+      </h2>
+      {children}
+    </section>
+  );
+}
 
 /**
- * Tela "+ Avaliar" (RF16):
- * - Busca álbuns, músicas e artistas reais no Deezer e importa para o Supabase PostgreSQL;
- * - Também permite cadastrar manualmente um álbum ou música independente;
- * - Publica a avaliação com nota de 1 a 5 estrelas e texto.
+ * C2 · Nova avaliação (e edição, quando recebe avaliacaoId).
+ * 1. obra (busca no Deezer ou cadastro manual) · 2. nota · 3. opinião (20 a 2000 caracteres) · 4. imagem.
+ * À direita, a prévia do card. Rodapé fixo com Cancelar e Publicar.
  */
-export function CreateReviewPage({ obraIdInicial, obraInicial, onPublicado, onCancelar }) {
-  const { usuario, abrirLogin } = useAuth();
-  const [modoObra, setModoObra] = useState('deezer'); // 'deezer' | 'manual'
-  const [obraSelecionada, setObraSelecionada] = useState(obraInicial || null);
+export function CreateReviewPage({ obraIdInicial, obraInicial, avaliacaoId, onPublicado, onCancelar, onEditarExistente }) {
+  const { usuario } = useAuth();
+  const { perfil } = useSocial();
+  const { avisar, confirmar } = useUi();
+  const editando = Boolean(avaliacaoId);
+  const inputImagem = useRef(null);
 
-  // Busca Deezer
-  const [termoBusca, setTermoBusca] = useState('');
-  const [resultadosDeezer, setResultadosDeezer] = useState([]);
+  const [original, setOriginal] = useState(null);
+  const [obra, setObra] = useState(obraInicial || null);
+  const [modoObra, setModoObra] = useState('busca');
+  const [termo, setTermo] = useState('');
+  const [resultados, setResultados] = useState(null);
   const [buscando, setBuscando] = useState(false);
-  const [importandoId, setImportandoId] = useState(null);
-  const [tocandoUrl, setTocandoUrl] = useState('');
-  const audioRef = useRef(null);
-
-  // Cadastro manual de álbum/música
-  const [manual, setManual] = useState({
-    titulo: '',
-    tipo: 'ALBUM',
-    artistaNome: '',
-    genero: '',
-    anoLancamento: '',
-    capaUrl: '',
-  });
-
-  // Dados da avaliação
-  const [nota, setNota] = useState(5);
+  const [manual, setManual] = useState(MANUAL_VAZIO);
+  const [nota, setNota] = useState(0);
+  const [notaHover, setNotaHover] = useState(0);
   const [texto, setTexto] = useState('');
+  const [imagem, setImagem] = useState(null);
+  const [jaAvaliou, setJaAvaliou] = useState(null);
+  const [tentou, setTentou] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
+  const [tocando, setTocando] = useState('');
+  const audio = useRef(null);
 
+  // Edição: carrega a avaliação. Criação vinda de "Avaliar esta obra": carrega a obra.
   useEffect(() => {
-    if (obraInicial) {
-      setObraSelecionada(obraInicial);
-      return;
+    let ativo = true;
+    if (editando) {
+      dados
+        .buscarAvaliacao(avaliacaoId)
+        .then((a) => {
+          if (!ativo) return;
+          setOriginal(a);
+          setObra(obraDaAvaliacao(a));
+          setNota(a.nota);
+          setTexto(a.texto);
+        })
+        .catch(() => ativo && setErro('Não encontramos essa avaliação.'));
+    } else if (obraIdInicial && !obraInicial) {
+      dados.buscarObra(obraIdInicial).then((o) => ativo && o && setObra(o)).catch(() => {});
     }
-    if (obraIdInicial) {
-      api
-        .buscarObraPorId(obraIdInicial)
-        .then((obra) => setObraSelecionada(obra))
-        .catch(() => {});
-    }
-  }, [obraIdInicial, obraInicial]);
-
-  useEffect(() => {
     return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-      }
+      ativo = false;
     };
-  }, []);
+  }, [editando, avaliacaoId, obraIdInicial, obraInicial]);
 
-  const handleBuscarDeezer = async (e) => {
-    if (e) e.preventDefault();
-    if (!termoBusca.trim()) return;
-    setErro('');
+  // Aviso se a pessoa já avaliou essa obra
+  useEffect(() => {
+    setJaAvaliou(null);
+    if (!obra?.id || editando || !usuario) return undefined;
+    let ativo = true;
+    dados
+      .listarAvaliacoesDaObra(obra.id)
+      .then((lista) => {
+        const minha = lista.find((a) => Number(a.autorId) === Number(usuario.id));
+        if (ativo) setJaAvaliou(minha || null);
+      })
+      .catch(() => {});
+    return () => {
+      ativo = false;
+    };
+  }, [obra, editando, usuario]);
+
+  useEffect(() => () => audio.current?.pause(), []);
+
+  const buscar = async (e) => {
+    e.preventDefault();
+    if (termo.trim().length < 2) return;
     setBuscando(true);
     try {
-      const lista = await api.buscarDeezer(termoBusca);
-      setResultadosDeezer(lista);
-    } catch (err) {
-      setErro(err.message || 'Erro ao buscar no catálogo Deezer.');
+      setResultados(await dados.buscarObras(termo));
+    } catch {
+      setResultados([]);
     } finally {
       setBuscando(false);
     }
   };
 
-  const togglePreview = (url) => {
+  const ouvirPrevia = (url) => {
     if (!url) return;
-    if (tocandoUrl === url && audioRef.current) {
-      audioRef.current.pause();
-      setTocandoUrl('');
+    if (tocando === url) {
+      audio.current?.pause();
+      setTocando('');
       return;
     }
-    if (audioRef.current) audioRef.current.pause();
-    const audio = new Audio(url);
-    audio.onended = () => setTocandoUrl('');
-    audio.play().catch(() => setTocandoUrl(''));
-    audioRef.current = audio;
-    setTocandoUrl(url);
+    audio.current?.pause();
+    audio.current = new Audio(url);
+    audio.current.play().catch(() => avisar('Não deu para tocar a prévia.', { tipo: 'erro' }));
+    audio.current.onended = () => setTocando('');
+    setTocando(url);
   };
 
-  const handleSelecionarDeezer = async (item) => {
-    setErro('');
-    setImportandoId(`${item.tipo}-${item.deezerId}`);
-    try {
-      const obraSalva = await api.importarObraDeezer(item);
-      setObraSelecionada(obraSalva);
-    } catch (err) {
-      setErro(err.message || 'Não foi possível importar a obra.');
-    } finally {
-      setImportandoId(null);
-    }
-  };
-
-  const handlePublicar = async (e) => {
-    e.preventDefault();
-    if (!usuario) {
-      abrirLogin();
+  const escolherImagem = (e) => {
+    const arquivo = e.target.files?.[0];
+    e.target.value = '';
+    if (!arquivo) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(arquivo.type)) {
+      avisar('Use uma imagem JPG, PNG ou WEBP.', { tipo: 'erro' });
       return;
     }
+    if (arquivo.size > TAMANHO_MAX_IMAGEM) {
+      avisar('A imagem precisa ter até 5 MB.', { tipo: 'erro' });
+      return;
+    }
+    const leitor = new FileReader();
+    leitor.onload = () => setImagem(leitor.result);
+    leitor.readAsDataURL(arquivo);
+  };
 
-    setErro('');
-    setSalvando(true);
+  const tamanho = texto.trim().length;
+  const erros = {
+    obra: !obra && modoObra === 'busca' ? 'Escolha o que você vai avaliar.' : '',
+    manual:
+      !obra && modoObra === 'manual' && (!manual.titulo.trim() || !manual.artistaNome.trim())
+        ? 'Preencha o título e o artista.'
+        : '',
+    nota: nota === 0 ? 'Escolha uma nota de 1 a 5.' : '',
+    texto:
+      tamanho < MIN_TEXTO
+        ? `Escreva pelo menos ${MIN_TEXTO} caracteres (faltam ${MIN_TEXTO - tamanho}).`
+        : tamanho > MAX_TEXTO
+          ? `O texto passou do limite de ${MAX_TEXTO} caracteres.`
+          : '',
+  };
+  const valido = !Object.values(erros).some(Boolean);
+  const mudou = editando ? original && (nota !== original.nota || texto !== original.texto || imagem) : obra || nota || texto;
 
-    try {
-      let obraDestino = obraSelecionada;
-
-      if (!obraDestino && modoObra === 'manual') {
-        if (!manual.titulo.trim() || !manual.artistaNome.trim()) {
-          setErro('Informe o título da obra e o nome do artista.');
-          setSalvando(false);
-          return;
-        }
-        obraDestino = await api.cadastrarObraManual({
-          titulo: manual.titulo,
-          tipo: manual.tipo,
-          artistaNome: manual.artistaNome,
-          genero: manual.genero,
-          anoLancamento: manual.anoLancamento ? Number(manual.anoLancamento) : null,
-          capaUrl: manual.capaUrl,
-        });
-      }
-
-      if (!obraDestino?.id) {
-        setErro('Selecione um álbum/música do Deezer ou preencha o cadastro manual.');
-        setSalvando(false);
-        return;
-      }
-
-      await api.criarAvaliacao({
-        autorId: usuario.id,
-        obraId: obraDestino.id,
-        nota: Number(nota),
-        texto,
+  const cancelar = async () => {
+    if (mudou) {
+      const ok = await confirmar({
+        titulo: editando ? 'Descartar alterações?' : 'Descartar avaliação?',
+        texto: 'O que você escreveu não será salvo.',
+        textoAcao: 'Descartar',
+        perigo: true,
       });
+      if (!ok) return;
+    }
+    onCancelar(original);
+  };
 
-      onPublicado(usuario.id);
+  const publicar = async () => {
+    setTentou(true);
+    if (!valido) return;
+    setSalvando(true);
+    setErro('');
+    try {
+      let resultado;
+      if (editando) {
+        resultado = await dados.atualizarAvaliacao(original, { nota, texto: texto.trim(), imagemUrl: imagem }, usuario);
+        avisar('Avaliação atualizada');
+      } else {
+        let obraFinal = obra;
+        if (!obraFinal) {
+          obraFinal = await dados.cadastrarObraManual({
+            ...manual,
+            anoLancamento: manual.anoLancamento ? Number(manual.anoLancamento) : null,
+          });
+        }
+        resultado = await dados.criarAvaliacao({ obra: obraFinal, nota, texto: texto.trim(), imagemUrl: imagem }, usuario);
+        avisar('Avaliação publicada');
+      }
+      onPublicado(resultado);
     } catch (err) {
-      setErro(err.message || 'Não foi possível publicar sua avaliação.');
+      setErro(err.message || 'Não deu para salvar agora. Tente de novo.');
     } finally {
       setSalvando(false);
     }
   };
 
+  // Prévia: monta uma avaliação com o que já foi preenchido
+  const obraPrevia = obra || (modoObra === 'manual' ? { ...manual, cor: '#2e4a3b' } : null);
+  const previa = {
+    id: 'previa',
+    obraTitulo: obraPrevia?.titulo || 'Título da obra',
+    obraTipo: obraPrevia?.tipo || 'ALBUM',
+    obraCapaUrl: imagem || obraPrevia?.capaUrl || null,
+    obraCor: obraPrevia?.cor || '#c8c8c4',
+    artistaNome: obraPrevia?.artistaNome || 'Artista',
+    autorId: usuario?.id,
+    autorNome: nomePublico(usuario),
+    autorFoto: perfil?.foto,
+    nota,
+    texto: texto || 'Sua opinião aparece aqui.',
+    util: original?.util || 0,
+    concordo: original?.concordo || 0,
+    exemplo: true,
+  };
+
+  const notaMostrada = notaHover || nota;
+
   return (
-    <section className="rr-create-page">
-      <h1 className="page-title">Nova avaliação</h1>
-      <p className="rr-create-subtitle">
-        Escolha um álbum ou música do catálogo Deezer (ou cadastre manualmente) e publique sua nota.
-      </p>
+    <div className={styles.pagina}>
+      <div className={styles.colunas}>
+        <div className={styles.formulario}>
+          <h1 className={styles.titulo}>{editando ? 'Editar avaliação' : 'Nova avaliação'}</h1>
 
-      <div className="rr-create-card">
-        {obraSelecionada ? (
-          <div className="rr-selected-work-box">
-            <img
-              src={obraSelecionada.capaUrl || 'https://picsum.photos/seed/music-placeholder/200/200'}
-              alt={obraSelecionada.titulo}
-            />
-            <div className="rr-selected-work-info">
-              <span className="rr-pill" style={{ width: 'fit-content' }}>
-                {obraSelecionada.tipo}
-              </span>
-              <strong>{obraSelecionada.titulo}</strong>
-              <span className="rr-muted">
-                {obraSelecionada.artistaNome} • {obraSelecionada.genero}
-              </span>
+          {erro && (
+            <div className={styles.alerta} role="alert">
+              {erro}
             </div>
-            <button
-              type="button"
-              className="btn btn-outline rr-btn-sm"
-              onClick={() => setObraSelecionada(null)}
-            >
-              Trocar obra
-            </button>
-          </div>
-        ) : (
-          <>
-            <div className="rr-source-tabs">
-              <button
-                type="button"
-                className={`rr-source-tab ${modoObra === 'deezer' ? 'active' : ''}`}
-                onClick={() => setModoObra('deezer')}
-              >
-                Buscar no Deezer
-              </button>
-              <button
-                type="button"
-                className={`rr-source-tab ${modoObra === 'manual' ? 'active' : ''}`}
-                onClick={() => setModoObra('manual')}
-              >
-                Cadastrar álbum/música manualmente
-              </button>
-            </div>
+          )}
 
-            {modoObra === 'deezer' ? (
-              <>
-                <form className="rr-deezer-search-bar" onSubmit={handleBuscarDeezer}>
-                  <input
-                    type="text"
-                    placeholder="Digite o nome do álbum, música ou artista..."
-                    value={termoBusca}
-                    onChange={(e) => setTermoBusca(e.target.value)}
-                  />
-                  <button type="submit" className="btn btn-primary" disabled={buscando}>
-                    {buscando ? 'Buscando...' : 'Buscar'}
+          <Passo numero={1} titulo="O que você vai avaliar?">
+            {obra ? (
+              <div className={styles.obraEscolhida}>
+                <Capa url={obra.capaUrl} cor={obra.cor} className={styles.obraCapa} />
+                <div className={styles.obraInfo}>
+                  <strong>{obra.titulo}</strong>
+                  <span>
+                    {[nomeDoTipo(obra.tipo), obra.artistaNome, obra.ano].filter(Boolean).join(' · ')}
+                  </span>
+                </div>
+                {!editando && (
+                  <button type="button" className={styles.linkVerde} onClick={() => setObra(null)}>
+                    Trocar
                   </button>
-                </form>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className={styles.alternar} role="tablist">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={modoObra === 'busca'}
+                    className={modoObra === 'busca' ? styles.alternarAtivo : ''}
+                    onClick={() => setModoObra('busca')}
+                  >
+                    Buscar no Deezer
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={modoObra === 'manual'}
+                    className={modoObra === 'manual' ? styles.alternarAtivo : ''}
+                    onClick={() => setModoObra('manual')}
+                  >
+                    Cadastrar manualmente
+                  </button>
+                </div>
 
-                {resultadosDeezer.length > 0 && (
-                  <div className="rr-deezer-results">
-                    {resultadosDeezer.map((item) => {
-                      const chave = `${item.tipo}-${item.deezerId}`;
-                      return (
-                        <div key={chave} className="rr-deezer-option">
-                          <img
-                            src={item.capaUrl || 'https://picsum.photos/seed/music-placeholder/100/100'}
-                            alt={item.titulo}
-                          />
-                          <div className="rr-deezer-option-info">
-                            <strong>{item.titulo}</strong>
-                            <span>
-                              {item.artistaNome} • {item.tipo}
-                            </span>
-                          </div>
-                          {item.trechoAudioUrl && (
-                            <button
-                              type="button"
-                              className={`rr-play-mini-btn ${tocandoUrl === item.trechoAudioUrl ? 'playing' : ''}`}
-                              onClick={() => togglePreview(item.trechoAudioUrl)}
-                              title="Ouvir prévia de 30s"
-                            >
-                              {tocandoUrl === item.trechoAudioUrl ? '⏸' : '▶'}
+                {modoObra === 'busca' ? (
+                  <>
+                    <form className={styles.busca} onSubmit={buscar} role="search">
+                      <Search size={18} aria-hidden="true" />
+                      <input
+                        value={termo}
+                        onChange={(e) => setTermo(e.target.value)}
+                        placeholder="Nome do álbum, música ou artista"
+                        aria-label="Buscar obra"
+                      />
+                      <button type="submit" className="btn btn-primary" disabled={buscando || termo.trim().length < 2}>
+                        {buscando ? 'Buscando...' : 'Buscar'}
+                      </button>
+                    </form>
+
+                    {resultados && resultados.length === 0 && (
+                      <p className={styles.ajuda}>
+                        Nada encontrado.{' '}
+                        <button type="button" className={styles.linkVerde} onClick={() => setModoObra('manual')}>
+                          Cadastrar manualmente
+                        </button>
+                      </p>
+                    )}
+
+                    {resultados?.length > 0 && (
+                      <ul className={styles.resultados}>
+                        {resultados.map((item) => (
+                          <li key={item.id ?? item.deezerId}>
+                            <button type="button" className={styles.resultado} onClick={() => setObra(item)}>
+                              <Capa url={item.capaUrl} cor={item.cor} className={styles.resultadoCapa} />
+                              <span className={styles.obraInfo}>
+                                <strong>{item.titulo}</strong>
+                                <span>{[nomeDoTipo(item.tipo), item.artistaNome].filter(Boolean).join(' · ')}</span>
+                              </span>
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            className="btn btn-primary rr-btn-sm"
-                            disabled={importandoId === chave}
-                            onClick={() => handleSelecionarDeezer(item)}
-                          >
-                            {importandoId === chave ? '...' : 'Selecionar'}
-                          </button>
-                        </div>
-                      );
-                    })}
+                            {item.trechoAudioUrl && (
+                              <button
+                                type="button"
+                                className={styles.ouvir}
+                                onClick={() => ouvirPrevia(item.trechoAudioUrl)}
+                                aria-label={tocando === item.trechoAudioUrl ? 'Pausar prévia' : 'Ouvir prévia'}
+                              >
+                                {tocando === item.trechoAudioUrl ? <Pause size={16} /> : <Play size={16} />}
+                              </button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                ) : (
+                  <div className={styles.manual}>
+                    <label className={styles.campo}>
+                      Título
+                      <input value={manual.titulo} onChange={(e) => setManual({ ...manual, titulo: e.target.value })} />
+                    </label>
+                    <label className={styles.campo}>
+                      Artista
+                      <input
+                        value={manual.artistaNome}
+                        onChange={(e) => setManual({ ...manual, artistaNome: e.target.value })}
+                      />
+                    </label>
+                    <label className={styles.campo}>
+                      Tipo
+                      <select value={manual.tipo} onChange={(e) => setManual({ ...manual, tipo: e.target.value })}>
+                        <option value="ALBUM">Álbum</option>
+                        <option value="MUSICA">Música</option>
+                      </select>
+                    </label>
+                    <label className={styles.campo}>
+                      Gênero
+                      <select value={manual.genero} onChange={(e) => setManual({ ...manual, genero: e.target.value })}>
+                        <option value="">Escolha</option>
+                        {GENEROS.map((g) => (
+                          <option key={g}>{g}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className={styles.campo}>
+                      Ano
+                      <input
+                        type="number"
+                        min="1900"
+                        max={new Date().getFullYear()}
+                        value={manual.anoLancamento}
+                        onChange={(e) => setManual({ ...manual, anoLancamento: e.target.value })}
+                      />
+                    </label>
+                    <label className={styles.campo}>
+                      Link da capa (opcional)
+                      <input value={manual.capaUrl} onChange={(e) => setManual({ ...manual, capaUrl: e.target.value })} />
+                    </label>
                   </div>
                 )}
               </>
-            ) : (
-              <div className="rr-manual-grid">
-                <label className="rr-field">
-                  <span>Tipo</span>
-                  <select
-                    value={manual.tipo}
-                    onChange={(e) => setManual({ ...manual, tipo: e.target.value })}
-                  >
-                    <option value="ALBUM">Álbum / EP</option>
-                    <option value="MUSICA">Música / Single</option>
-                  </select>
-                </label>
+            )}
+            {tentou && (erros.obra || erros.manual) && <p className={styles.erro}>{erros.obra || erros.manual}</p>}
 
-                <label className="rr-field">
-                  <span>Título *</span>
-                  <input
-                    type="text"
-                    placeholder="Ex.: Clube da Esquina"
-                    value={manual.titulo}
-                    onChange={(e) => setManual({ ...manual, titulo: e.target.value })}
-                  />
-                </label>
-
-                <label className="rr-field">
-                  <span>Artista / Banda *</span>
-                  <input
-                    type="text"
-                    placeholder="Ex.: Milton Nascimento & Lô Borges"
-                    value={manual.artistaNome}
-                    onChange={(e) => setManual({ ...manual, artistaNome: e.target.value })}
-                  />
-                </label>
-
-                <label className="rr-field">
-                  <span>Gênero</span>
-                  <input
-                    type="text"
-                    placeholder="Ex.: MPB, Rock, Hip-Hop..."
-                    value={manual.genero}
-                    onChange={(e) => setManual({ ...manual, genero: e.target.value })}
-                  />
-                </label>
-
-                <label className="rr-field">
-                  <span>Ano de lançamento</span>
-                  <input
-                    type="number"
-                    min="1900"
-                    max="2026"
-                    placeholder="Ex.: 1972"
-                    value={manual.anoLancamento}
-                    onChange={(e) => setManual({ ...manual, anoLancamento: e.target.value })}
-                  />
-                </label>
-
-                <label className="rr-field">
-                  <span>URL da capa (opcional)</span>
-                  <input
-                    type="url"
-                    placeholder="https://..."
-                    value={manual.capaUrl}
-                    onChange={(e) => setManual({ ...manual, capaUrl: e.target.value })}
-                  />
-                </label>
+            {jaAvaliou && (
+              <div className={styles.aviso}>
+                Você já avaliou esta obra.{' '}
+                <button type="button" className={styles.linkVerde} onClick={() => onEditarExistente(jaAvaliou)}>
+                  Editar a avaliação que já existe
+                </button>
               </div>
             )}
-          </>
-        )}
+          </Passo>
 
-        <form onSubmit={handlePublicar} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div>
-            <span style={{ display: 'block', fontSize: '0.86rem', fontWeight: 600, marginBottom: 6 }}>
-              Sua nota
-            </span>
-            <div className="rr-star-picker" role="radiogroup" aria-label="Nota em estrelas">
-              {[1, 2, 3, 4, 5].map((valor) => (
+          <Passo numero={2} titulo="Sua nota">
+            <div className={styles.estrelas} role="radiogroup" aria-label="Nota" onMouseLeave={() => setNotaHover(0)}>
+              {[1, 2, 3, 4, 5].map((n) => (
                 <button
-                  key={valor}
+                  key={n}
                   type="button"
-                  className={`rr-star-btn ${valor <= nota ? 'selected' : ''}`}
-                  onClick={() => setNota(valor)}
-                  aria-label={`${valor} estrelas`}
+                  role="radio"
+                  aria-checked={nota === n}
+                  aria-label={`${n} – ${ROTULOS_NOTA[n]}`}
+                  className={styles.estrela}
+                  onClick={() => setNota(n)}
+                  onMouseEnter={() => setNotaHover(n)}
                 >
-                  ★
+                  <Star size={30} strokeWidth={1.6} fill={n <= notaMostrada ? 'currentColor' : 'none'} />
                 </button>
               ))}
-              <span className="rr-star-label">{nota} de 5</span>
+              {notaMostrada > 0 && (
+                <span className={styles.rotuloNota}>
+                  {notaMostrada} · {ROTULOS_NOTA[notaMostrada]}
+                </span>
+              )}
             </div>
+            {tentou && erros.nota && <p className={styles.erro}>{erros.nota}</p>}
+          </Passo>
+
+          <Passo numero={3} titulo="Sua opinião">
+            <div className={`${styles.areaTexto} ${tentou && erros.texto ? styles.areaErro : ''}`}>
+              <textarea
+                value={texto}
+                onChange={(e) => setTexto(e.target.value)}
+                maxLength={MAX_TEXTO}
+                placeholder="O que chamou sua atenção? Qual faixa você indicaria?"
+                aria-label="Sua opinião"
+                aria-invalid={Boolean(tentou && erros.texto)}
+              />
+              <span className={styles.contador}>
+                {tamanho} / {MAX_TEXTO.toLocaleString('pt-BR')}
+              </span>
+            </div>
+            {tentou && erros.texto && <p className={styles.erro}>{erros.texto}</p>}
+          </Passo>
+
+          <Passo numero={4} titulo="Imagem">
+            <div className={styles.imagem}>
+              <Capa url={imagem || obraPrevia?.capaUrl} cor={obraPrevia?.cor || '#c8c8c4'} className={styles.obraCapa} />
+              <div className={styles.obraInfo}>
+                <span>{imagem ? 'Usando a sua imagem' : 'Usando a capa do álbum'}</span>
+                <div className={styles.imagemAcoes}>
+                  <button type="button" className={styles.linkVerde} onClick={() => inputImagem.current?.click()}>
+                    Usar outra imagem
+                  </button>
+                  {imagem && (
+                    <button type="button" className={styles.linkCinza} onClick={() => setImagem(null)}>
+                      Voltar para a capa
+                    </button>
+                  )}
+                </div>
+              </div>
+              <input ref={inputImagem} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={escolherImagem} />
+            </div>
+          </Passo>
+        </div>
+
+        <aside className={styles.previa} aria-label="Prévia do card">
+          <span className={styles.previaRotulo}>Prévia do card</span>
+          <div className={styles.previaCard}>
+            <ReviewCard avaliacao={previa} previa />
           </div>
-
-          <label className="rr-field">
-            <span>O que você achou dessa obra?</span>
-            <textarea
-              rows={5}
-              required
-              minLength={5}
-              maxLength={1500}
-              placeholder="Escreva sua opinião sobre produção, letras, faixas favoritas..."
-              value={texto}
-              onChange={(e) => setTexto(e.target.value)}
-            />
-          </label>
-
-          {erro && <p className="rr-login-error">{erro}</p>}
-
-          <div className="rr-create-actions">
-            <button type="button" className="btn btn-outline" onClick={onCancelar}>
-              Cancelar
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={salvando}>
-              {salvando ? 'Publicando...' : 'Publicar avaliação'}
-            </button>
-          </div>
-        </form>
+        </aside>
       </div>
-    </section>
+
+      <div className={styles.rodape}>
+        <button type="button" className="btn btn-outline" onClick={cancelar}>
+          Cancelar
+        </button>
+        <button type="button" className="btn btn-primary" onClick={publicar} disabled={salvando}>
+          {salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Publicar'}
+        </button>
+      </div>
+    </div>
   );
 }

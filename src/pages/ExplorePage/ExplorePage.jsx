@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { MasonryGrid } from '../../components/MasonryGrid/MasonryGrid';
 import { ReviewCard } from '../../components/ReviewCard/ReviewCard';
 import { api } from '../../services/api';
+import * as dados from '../../services/dados';
 import './ExplorePage.css';
 
 /**
@@ -27,11 +28,21 @@ export function ExplorePage({ onAbrirCard, onCurtirCard, versaoFeed }) {
         notaMin: notaMin || undefined,
         ordem,
       })
-      .then((dados) => {
-        if (ativo) setAvaliacoes(dados);
+      .then((lista) => {
+        if (ativo) setAvaliacoes(lista.map(dados.normalizarAvaliacao));
       })
-      .catch(() => {
-        if (ativo) setAvaliacoes([]);
+      .catch(async (erro) => {
+        if (!ativo) return;
+        // Servidor desligado: filtra os dados de exemplo aqui mesmo
+        if (!dados.ehErroDeConexao(erro)) {
+          setAvaliacoes([]);
+          return;
+        }
+        const lista = (await dados.listarAvaliacoes())
+          .filter((a) => !tipo || a.obraTipo === tipo)
+          .filter((a) => !genero || (a.obraGenero || '').toLowerCase().includes(genero.toLowerCase()))
+          .filter((a) => !notaMin || a.nota >= Number(notaMin));
+        if (ativo) setAvaliacoes(lista);
       })
       .finally(() => {
         if (ativo) setCarregando(false);

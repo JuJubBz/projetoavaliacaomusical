@@ -1,63 +1,108 @@
+import { Check, MessageSquare, ThumbsUp } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import './ReviewCard.css';
+import { useSocial } from '../../context/SocialContext';
+import { Avatar } from '../Avatar/Avatar';
+import { Capa } from '../Capa/Capa';
+import { Estrelas } from '../Estrelas/Estrelas';
+import { TagAmigo } from '../TagAmigo/TagAmigo';
+import styles from './ReviewCard.module.css';
 
 /**
- * Card de Avaliação (unidade visual principal do RiffReview).
- * Exibe: Capa da obra, nota de 1 a 5 estrelas (#15803D), trecho da opinião, autor e curtidas.
+ * 5.3 · Card de avaliação, a peça central da grade.
+ * De cima para baixo: capa com selo do tipo, obra, artista, nota, texto (até 5 linhas),
+ * autor (com a tag Amigo) e as ações Útil, Concordo e comentários.
+ *
+ * Props:
+ * - avaliacao: dados da avaliação
+ * - onAbrir(avaliacao, { comentarios }): abre o card aberto (C1)
+ * - onIrParaAutor(autorId): leva ao perfil do autor (opcional)
+ * - esconderObra: esconde o nome da obra (usado dentro do perfil do artista e da obra)
+ * - previa: card só para mostrar (prévia em Criar avaliação), sem cliques
  */
-export function ReviewCard({ avaliacao, onAbrir, onCurtir }) {
+export function ReviewCard({ avaliacao, onAbrir, onIrParaAutor, esconderObra = false, previa = false }) {
   const { exigirLogin } = useAuth();
+  const { votoDe, votar, contagens, ehAmigo } = useSocial();
 
-  const renderEstrelas = (nota) => '★'.repeat(nota) + '☆'.repeat(5 - nota);
+  const voto = votoDe(avaliacao);
+  const numeros = contagens(avaliacao);
+  const amigo = ehAmigo(avaliacao.autorId);
 
-  const handleCurtirClick = (e) => {
+  const abrir = (opcoes = {}) => !previa && onAbrir?.(avaliacao, opcoes);
+
+  const handleVoto = (e, grupo, valor) => {
     e.stopPropagation();
-    exigirLogin(() => onCurtir(avaliacao.id));
+    if (previa) return;
+    exigirLogin(() => votar(avaliacao, grupo, valor), 'votar');
+  };
+
+  const handleAutor = (e) => {
+    if (!onIrParaAutor || previa) return;
+    e.stopPropagation();
+    onIrParaAutor(avaliacao.autorId);
   };
 
   return (
-    <article
-      className="rr-card"
-      onClick={() => onAbrir(avaliacao)}
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onAbrir(avaliacao);
-        }
-      }}
-      role="button"
-      aria-label={`Abrir avaliação de ${avaliacao.obraTitulo}`}
-    >
-      <div className="rr-card-cover-wrap">
-        <img
-          src={avaliacao.obraCapaUrl || 'https://picsum.photos/seed/music-placeholder/400/400'}
-          alt={`Capa de ${avaliacao.obraTitulo}`}
-          className="rr-card-cover"
-          loading="lazy"
-        />
-        <span className="rr-card-badge">{avaliacao.obraTipo}</span>
-      </div>
+    <article className={`${styles.card} ${previa ? styles.previa : ''}`}>
+      <button
+        type="button"
+        className={styles.areaAbrir}
+        onClick={() => abrir()}
+        aria-label={`Abrir avaliação de ${avaliacao.obraTitulo} por ${avaliacao.autorNome}`}
+        tabIndex={previa ? -1 : 0}
+      >
+        <Capa url={avaliacao.obraCapaUrl} cor={avaliacao.obraCor} tipo={avaliacao.obraTipo} alt="" />
+      </button>
 
-      <div className="rr-card-body">
-        <h3 className="rr-card-title">{avaliacao.obraTitulo}</h3>
-        <p className="rr-card-artist">{avaliacao.artistaNome}</p>
-
-        <div className="stars" aria-label={`Nota ${avaliacao.nota} de 5`}>
-          {renderEstrelas(avaliacao.nota)}
+      <div className={styles.corpo}>
+        <div className={styles.textoClicavel} onClick={() => abrir()}>
+          {!esconderObra && <h3 className={styles.obra}>{avaliacao.obraTitulo}</h3>}
+          <p className={styles.artista}>{avaliacao.artistaNome}</p>
+          <Estrelas nota={avaliacao.nota} tamanho={12} />
+          <p className={styles.texto}>{avaliacao.texto}</p>
         </div>
 
-        <p className="rr-card-text">{avaliacao.texto}</p>
-
-        <div className="rr-card-footer">
-          <span className="rr-card-author">por {avaliacao.autorNome}</span>
+        <div className={styles.autor}>
           <button
             type="button"
-            className="rr-like-btn"
-            onClick={handleCurtirClick}
-            aria-label={`Curtir avaliação (${avaliacao.curtidas})`}
+            className={styles.autorBotao}
+            onClick={handleAutor}
+            disabled={!onIrParaAutor || previa}
           >
-            ♥ {avaliacao.curtidas}
+            <Avatar nome={avaliacao.autorNome} foto={avaliacao.autorFoto} tamanho={20} />
+            <span className={styles.autorNome}>{avaliacao.autorNome}</span>
+          </button>
+          {amigo && <TagAmigo />}
+        </div>
+
+        <div className={styles.acoes}>
+          <button
+            type="button"
+            className={`${styles.acao} ${voto.util === 'util' ? styles.ativo : ''}`}
+            onClick={(e) => handleVoto(e, 'util', 'util')}
+            aria-pressed={voto.util === 'util'}
+            aria-label={`Útil, ${numeros.util} votos`}
+          >
+            <ThumbsUp size={11} strokeWidth={2.4} aria-hidden="true" /> {numeros.util}
+          </button>
+          <button
+            type="button"
+            className={`${styles.acao} ${voto.concordo === 'concordo' ? styles.ativo : ''}`}
+            onClick={(e) => handleVoto(e, 'concordo', 'concordo')}
+            aria-pressed={voto.concordo === 'concordo'}
+            aria-label={`Concordo, ${numeros.concordo} votos`}
+          >
+            <Check size={11} strokeWidth={2.6} aria-hidden="true" /> {numeros.concordo}
+          </button>
+          <button
+            type="button"
+            className={styles.acao}
+            onClick={(e) => {
+              e.stopPropagation();
+              abrir({ comentarios: true });
+            }}
+            aria-label={`Comentários, ${numeros.comentarios}`}
+          >
+            <MessageSquare size={11} strokeWidth={2.4} aria-hidden="true" /> {numeros.comentarios}
           </button>
         </div>
       </div>

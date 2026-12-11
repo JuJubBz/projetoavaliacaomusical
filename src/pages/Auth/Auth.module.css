@@ -1,0 +1,329 @@
+/* Estilos compartilhados pelas telas de conta: cadastro, login e onboarding */
+
+.titulo {
+  margin: 0 0 6px;
+  font-size: 28px;
+}
+
+.subtitulo {
+  margin: 0 0 24px;
+  color: var(--neutro-texto-2);
+  font-size: 15px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.campo label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.entrada {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.campo input,
+.campo textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid var(--neutro-borda);
+  border-radius: 12px;
+  background: var(--neutro-branco);
+  font: inherit;
+  font-size: 15px;
+}
+
+.campo textarea {
+  resize: vertical;
+  min-height: 96px;
+}
+
+.campo input:focus,
+.campo textarea:focus {
+  outline: none;
+  border-color: var(--verde-600);
+  box-shadow: 0 0 0 3px var(--verde-100);
+}
+
+.campoErro input,
+.campoErro textarea {
+  border-color: var(--erro);
+}
+
+.olho {
+  position: absolute;
+  right: 4px;
+  width: 40px;
+  height: 40px;
+  border: none;
+  background: none;
+  color: var(--neutro-texto-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ajuda {
+  font-size: 13px;
+  color: var(--neutro-texto-2);
+}
+
+.erro {
+  font-size: 13px;
+  color: var(--erro);
+}
+
+.ok {
+  font-size: 13px;
+  color: var(--verde-texto);
+}
+
+.alerta {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--erro-fundo);
+  color: var(--erro);
+  font-size: 14px;
+}
+
+.linhaEntre {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+}
+
+.checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.checkbox input {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  accent-color: var(--verde-600);
+}
+
+.linkVerde {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--verde-texto);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.botaoLargo {
+  width: 100%;
+  height: 48px;
+  font-size: 15px;
+}
+
+.rodape {
+  margin-top: 24px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--neutro-texto-2);
+}
+
+.demo {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px dashed var(--neutro-borda);
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--neutro-texto-2);
+}
+
+/* ---------- onboarding ---------- */
+
+.progresso {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.progresso span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--neutro-texto-2);
+}
+
+.barras {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.barra {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--neutro-borda);
+}
+
+.barraFeita {
+  background: var(--verde-600);
+}
+
+.foto {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.fotoBotao {
+  position: relative;
+  padding: 0;
+  border: none;
+  background: none;
+  border-radius: 50%;
+}
+
+.fotoIcone {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid var(--neutro-branco);
+  background: var(--verde-600);
+  color: var(--texto-sobre-cor);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.prefixo {
+  position: absolute;
+  left: 14px;
+  color: var(--neutro-texto-2);
+  font-size: 15px;
+}
+
+.comPrefixo input {
+  padding-left: 30px;
+}
+
+.contador {
+  align-self: flex-end;
+  font-size: 12px;
+  color: var(--neutro-texto-2);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--neutro-borda);
+  border-radius: var(--radius-full);
+  background: var(--neutro-branco);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.chipAtivo {
+  background: var(--verde-100);
+  border-color: var(--verde-600);
+  color: var(--verde-texto);
+  font-weight: 600;
+}
+
+.artistas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px 12px;
+}
+
+@media (min-width: 600px) {
+  .artistas {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.artista {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: center;
+}
+
+.artistaCapa {
+  position: relative;
+  width: 100%;
+  max-width: 96px;
+  border-radius: 50%;
+  outline: 3px solid transparent;
+  outline-offset: 2px;
+}
+
+.artistaSelecionado .artistaCapa {
+  outline-color: var(--verde-600);
+}
+
+.artistaMarca {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--neutro-branco);
+  background: var(--verde-600);
+  color: var(--texto-sobre-cor);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.artistaNome {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.artistaGenero {
+  font-size: 12px;
+  color: var(--neutro-texto-2);
+}
+
+.acoesOnboarding {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.acoesOnboarding .btn-primary {
+  min-width: 140px;
+}

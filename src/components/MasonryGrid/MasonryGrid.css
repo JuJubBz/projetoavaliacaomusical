@@ -1,15 +1,19 @@
-/* Grade estilo Pinterest usando CSS Columns (Mobile First) */
+/*
+ * Grade no estilo Pinterest com CSS Columns (Mobile First).
+ * Colunas conforme a documentação: 2 abaixo de 768 px, 3 até 1023, 4 até 1279 e 5 a partir de 1280.
+ * Espaço de 8 px no celular e 16 px no computador.
+ */
 .rr-masonry {
   column-count: 2;
-  column-gap: 12px;
+  column-gap: 8px;
 }
 
 .rr-masonry > * {
   break-inside: avoid;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 768px) {
   .rr-masonry {
     column-count: 3;
     column-gap: 16px;
@@ -29,5 +33,15 @@
 @media (min-width: 1280px) {
   .rr-masonry {
     column-count: 5;
+  }
+}
+
+.rr-masonry--4 {
+  column-count: 2;
+}
+
+@media (min-width: 1024px) {
+  .rr-masonry--4 {
+    column-count: 4;
   }
 }

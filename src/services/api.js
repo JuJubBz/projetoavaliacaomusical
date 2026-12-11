@@ -86,6 +86,7 @@ export const api = {
     request('/deezer/importar-artista', { method: 'POST', body: JSON.stringify(deezerItem) }),
 
   // === Usuários / Perfil Pessoal e Login (BCrypt) ===
+  listarUsuarios: () => request('/usuarios'),
   buscarUsuarioPorId: (id) => request(`/usuarios/${id}`),
   cadastrarUsuario: (payload) =>
     request('/usuarios', { method: 'POST', body: JSON.stringify(payload) }),
