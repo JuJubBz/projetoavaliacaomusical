@@ -6,9 +6,16 @@ import './SearchPage.css';
 /**
  * Tela "Busca":
  * Encontra perfis pessoais, artistas, álbuns e músicas tanto no banco local
- * quanto diretamente no catálogo do Deezer (com preview de áudio e avaliação direta).
+ * quanto diretamente no catálogo do Deezer, permitindo abrir a página da obra (RF30)
+ * ou avaliar diretamente.
  */
-export function SearchPage({ termoBusca, onIrParaPerfil, onIrParaArtista, onAvaliarObra }) {
+export function SearchPage({
+  termoBusca,
+  onIrParaPerfil,
+  onIrParaArtista,
+  onIrParaObra,
+  onAvaliarObra,
+}) {
   const { exigirLogin } = useAuth();
   const [resultados, setResultados] = useState({ usuarios: [], artistas: [], obras: [] });
   const [deezerResultados, setDeezerResultados] = useState([]);
@@ -79,6 +86,19 @@ export function SearchPage({ termoBusca, onIrParaPerfil, onIrParaArtista, onAval
     });
   };
 
+  const handleVerObraDeezer = async (item) => {
+    const chave = `${item.tipo}-${item.deezerId}`;
+    setImportandoChave(chave);
+    try {
+      const obraImportada = await api.importarObraDeezer(item);
+      if (onIrParaObra) {
+        onIrParaObra(obraImportada.id);
+      }
+    } finally {
+      setImportandoChave('');
+    }
+  };
+
   const handleAbrirArtistaDeezer = async (item) => {
     const chave = `${item.tipo}-${item.deezerId}`;
     setImportandoChave(chave);
@@ -130,7 +150,7 @@ export function SearchPage({ termoBusca, onIrParaPerfil, onIrParaArtista, onAval
                             {tocandoUrl === item.trechoAudioUrl ? '⏸' : '▶'}
                           </button>
                         )}
-                        {item.tipo === 'ARTISTA' && (
+                        {item.tipo === 'ARTISTA' ? (
                           <button
                             type="button"
                             className="btn btn-outline rr-btn-sm"
@@ -138,6 +158,15 @@ export function SearchPage({ termoBusca, onIrParaPerfil, onIrParaArtista, onAval
                             onClick={() => handleAbrirArtistaDeezer(item)}
                           >
                             Ver perfil
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-outline rr-btn-sm"
+                            disabled={ocupada}
+                            onClick={() => handleVerObraDeezer(item)}
+                          >
+                            Detalhes
                           </button>
                         )}
                         <button
@@ -190,9 +219,21 @@ export function SearchPage({ termoBusca, onIrParaPerfil, onIrParaArtista, onAval
               <div className="rr-search-list">
                 {resultados.obras.map((obra) => (
                   <div key={obra.id} className="rr-search-item rr-search-item-row">
-                    <img src={obra.capaUrl} alt={obra.titulo} className="rr-search-thumb" />
+                    <img
+                      src={obra.capaUrl}
+                      alt={obra.titulo}
+                      className="rr-search-thumb"
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => onIrParaObra && onIrParaObra(obra.id)}
+                    />
                     <div className="rr-search-info">
-                      <strong>{obra.titulo}</strong>
+                      <button
+                        type="button"
+                        className="rr-link-btn"
+                        onClick={() => onIrParaObra && onIrParaObra(obra.id)}
+                      >
+                        <strong>{obra.titulo}</strong>
+                      </button>
                       <span className="rr-muted">
                         {obra.artistaNome} • {obra.tipo} • ★ {obra.notaMedia}
                       </span>

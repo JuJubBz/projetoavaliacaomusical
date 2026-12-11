@@ -1,0 +1,214 @@
+/* Tela de Álbum ou Música (RF30 - Mobile First) */
+.rr-work-hero {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 18px 16px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rr-work-hero-cover {
+  width: 140px;
+  height: 140px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.rr-work-hero-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rr-work-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rr-work-hero-body h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.rr-work-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.rr-work-audio {
+  width: 100%;
+  max-width: 420px;
+  height: 38px;
+  margin-top: 4px;
+}
+
+.rr-work-stats-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.rr-rating-box,
+.rr-tracklist-box {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 18px 16px;
+}
+
+.rr-rating-box h2,
+.rr-tracklist-box h2 {
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+}
+
+.rr-rating-summary {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.rr-rating-big {
+  text-align: center;
+  min-width: 90px;
+}
+
+.rr-rating-number {
+  font-size: 2.2rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--color-primary);
+}
+
+.rr-rating-bars {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rr-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.rr-bar-label {
+  width: 34px;
+  font-weight: 600;
+}
+
+.rr-bar-track {
+  flex: 1;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-bg);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+}
+
+.rr-bar-fill {
+  height: 100%;
+  background-color: var(--color-primary);
+  border-radius: var(--radius-full);
+  transition: width 0.25s ease;
+}
+
+.rr-bar-count {
+  width: 28px;
+  text-align: right;
+  color: var(--color-text-muted);
+}
+
+.rr-tracklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.rr-track-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+}
+
+.rr-track-num {
+  width: 24px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.rr-track-title {
+  flex: 1;
+  font-size: 0.9rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rr-track-duration {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.rr-work-reviews-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.rr-work-reviews-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.rr-work-reviews-header select {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  font-size: 0.86rem;
+}
+
+@media (min-width: 768px) {
+  .rr-work-hero {
+    flex-direction: row;
+    align-items: center;
+    padding: 24px 28px;
+    gap: 24px;
+  }
+
+  .rr-work-hero-cover {
+    width: 170px;
+    height: 170px;
+  }
+
+  .rr-work-stats-grid {
+    grid-template-columns: 1fr 1.2fr;
+  }
+}

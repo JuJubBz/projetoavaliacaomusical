@@ -20,9 +20,9 @@ public interface AvaliacaoIService {
 
     AvaliacaoResponseDTO save(AvaliacaoRequestDTO dto);
 
-    AvaliacaoResponseDTO update(AvaliacaoUpdateRequestDTO dto);
+    AvaliacaoResponseDTO update(AvaliacaoUpdateRequestDTO dto, Long autorIdSolicitante);
 
     AvaliacaoResponseDTO curtir(Long id);
 
-    void delete(Long id);
+    void delete(Long id, Long autorIdSolicitante);
 }

@@ -1,6 +1,7 @@
 package br.edu.ifba.riffreview.service;
 
 import br.edu.ifba.riffreview.dto.ArtistaResponseDTO;
+import br.edu.ifba.riffreview.dto.DeezerFaixaDTO;
 import br.edu.ifba.riffreview.dto.DeezerItemDTO;
 import br.edu.ifba.riffreview.dto.ObraResponseDTO;
 import br.edu.ifba.riffreview.entity.Obra;
@@ -18,4 +19,6 @@ public interface DeezerIService {
     ArtistaResponseDTO importarArtista(DeezerItemDTO item);
 
     void enriquecerObraExistente(Obra obra);
+
+    List<DeezerFaixaDTO> buscarFaixasDoAlbum(Long deezerAlbumId);
 }

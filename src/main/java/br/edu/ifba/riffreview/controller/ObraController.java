@@ -1,5 +1,6 @@
 package br.edu.ifba.riffreview.controller;
 
+import br.edu.ifba.riffreview.dto.ObraDetalheResponseDTO;
 import br.edu.ifba.riffreview.dto.ObraResponseDTO;
 import br.edu.ifba.riffreview.service.ObraIService;
 import lombok.RequiredArgsConstructor;
@@ -28,5 +29,12 @@ public class ObraController {
     @GetMapping("/{id}")
     public ResponseEntity<ObraResponseDTO> findById(@PathVariable Long id) {
         return ResponseEntity.ok(obraService.findById(id));
+    }
+
+    @GetMapping("/{id}/detalhe")
+    public ResponseEntity<ObraDetalheResponseDTO> findDetalheById(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "recentes") String ordem) {
+        return ResponseEntity.ok(obraService.findDetalheById(id, ordem));
     }
 }

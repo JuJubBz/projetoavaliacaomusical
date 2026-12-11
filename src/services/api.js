@@ -49,16 +49,22 @@ export const api = {
   listarAvaliacoesPorObra: (obraId) => request(`/avaliacoes/obra/${obraId}`),
   criarAvaliacao: (payload) =>
     request('/avaliacoes', { method: 'POST', body: JSON.stringify(payload) }),
-  atualizarAvaliacao: (payload) =>
-    request('/avaliacoes', { method: 'PUT', body: JSON.stringify(payload) }),
+  atualizarAvaliacao: (payload, autorId) => {
+    const query = autorId ? `?autorId=${autorId}` : '';
+    return request(`/avaliacoes${query}`, { method: 'PUT', body: JSON.stringify(payload) });
+  },
   curtirAvaliacao: (id) =>
     request(`/avaliacoes/${id}/curtir`, { method: 'POST' }),
-  excluirAvaliacao: (id) =>
-    request(`/avaliacoes/${id}`, { method: 'DELETE' }),
+  excluirAvaliacao: (id, autorId) => {
+    const query = autorId ? `?autorId=${autorId}` : '';
+    return request(`/avaliacoes/${id}${query}`, { method: 'DELETE' });
+  },
 
   // === Obras (Músicas / Álbuns) ===
   listarObras: () => request('/obras'),
   buscarObraPorId: (id) => request(`/obras/${id}`),
+  buscarObraDetalhe: (id, ordem = 'recentes') =>
+    request(`/obras/${id}/detalhe?ordem=${encodeURIComponent(ordem)}`),
 
   // === Artistas (Perfil do Artista) ===
   listarArtistas: () => request('/artistas'),

@@ -8,6 +8,7 @@ import br.edu.ifba.riffreview.entity.Obra;
 import br.edu.ifba.riffreview.entity.TipoObra;
 import br.edu.ifba.riffreview.entity.Usuario;
 import br.edu.ifba.riffreview.exception.RecursoNaoEncontradoException;
+import br.edu.ifba.riffreview.exception.RegraNegocioException;
 import br.edu.ifba.riffreview.mapper.AvaliacaoMapper;
 import br.edu.ifba.riffreview.repository.AvaliacaoRepository;
 import br.edu.ifba.riffreview.repository.ObraRepository;
@@ -83,8 +84,9 @@ public class AvaliacaoService implements AvaliacaoIService {
 
     @Override
     @Transactional
-    public AvaliacaoResponseDTO update(AvaliacaoUpdateRequestDTO dto) {
+    public AvaliacaoResponseDTO update(AvaliacaoUpdateRequestDTO dto, Long autorIdSolicitante) {
         Avaliacao existente = buscarOuFalhar(dto.id());
+        validarAutoria(existente, autorIdSolicitante, "editar");
         existente.setNota(dto.nota());
         existente.setTexto(dto.texto().trim());
         return avaliacaoMapper.toResponse(avaliacaoRepository.save(existente));
@@ -100,8 +102,16 @@ public class AvaliacaoService implements AvaliacaoIService {
 
     @Override
     @Transactional
-    public void delete(Long id) {
-        avaliacaoRepository.delete(buscarOuFalhar(id));
+    public void delete(Long id, Long autorIdSolicitante) {
+        Avaliacao existente = buscarOuFalhar(id);
+        validarAutoria(existente, autorIdSolicitante, "excluir");
+        avaliacaoRepository.delete(existente);
+    }
+
+    private void validarAutoria(Avaliacao avaliacao, Long autorIdSolicitante, String acao) {
+        if (autorIdSolicitante != null && !avaliacao.getAutor().getId().equals(autorIdSolicitante)) {
+            throw new RegraNegocioException("Você só pode " + acao + " avaliações publicadas por você.");
+        }
     }
 
     private Avaliacao buscarOuFalhar(Long id) {

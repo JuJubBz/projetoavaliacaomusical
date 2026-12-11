@@ -1,6 +1,7 @@
 package br.edu.ifba.riffreview.service;
 
 import br.edu.ifba.riffreview.dto.ArtistaResponseDTO;
+import br.edu.ifba.riffreview.dto.DeezerFaixaDTO;
 import br.edu.ifba.riffreview.dto.DeezerItemDTO;
 import br.edu.ifba.riffreview.dto.ObraResponseDTO;
 import br.edu.ifba.riffreview.entity.Artista;
@@ -24,6 +25,7 @@ import org.springframework.web.client.RestClient;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Integração server-side com a API pública do Deezer (https://api.deezer.com).
@@ -64,7 +66,6 @@ public class DeezerService implements DeezerIService {
             return buscarArtistas(q, 12);
         }
 
-        // Busca combinada quando tipo não é especificado
         List<DeezerItemDTO> combinados = new ArrayList<>();
         combinados.addAll(buscarMusicas(q, 6));
         combinados.addAll(buscarAlbuns(q, 4));
@@ -82,7 +83,6 @@ public class DeezerService implements DeezerIService {
         Optional<Obra> existente = obraRepository.findByDeezerIdAndTipo(item.deezerId(), item.tipo());
         if (existente.isPresent()) {
             Obra obra = existente.get();
-            // Se ainda não tinha preview de áudio, tenta preencher agora
             if (isBlank(obra.getTrechoAudioUrl())) {
                 preencherDetalhesDeezer(obra);
                 obra = obraRepository.save(obra);
@@ -111,7 +111,6 @@ public class DeezerService implements DeezerIService {
 
         preencherDetalhesDeezer(novaObra);
 
-        // Atualiza gênero do artista caso estivesse genérico e tenhamos descoberto o gênero real
         if ("Música".equalsIgnoreCase(artista.getGenero()) && !isBlank(novaObra.getGenero())
                 && !"Música".equalsIgnoreCase(novaObra.getGenero())) {
             artista.setGenero(novaObra.getGenero());
@@ -180,6 +179,42 @@ public class DeezerService implements DeezerIService {
         } catch (Exception ex) {
             log.warn("Não foi possível enriquecer '{}' via Deezer (mantendo dados locais): {}",
                     obra.getTitulo(), ex.getMessage());
+        }
+    }
+
+    @Override
+    public List<DeezerFaixaDTO> buscarFaixasDoAlbum(Long deezerAlbumId) {
+        if (deezerAlbumId == null) {
+            return List.of();
+        }
+        try {
+            DzAlbumDetalhe detalhe = restClient.get()
+                    .uri("/album/{id}", deezerAlbumId)
+                    .retrieve()
+                    .body(DzAlbumDetalhe.class);
+
+            if (detalhe == null || detalhe.tracks() == null || detalhe.tracks().data() == null) {
+                return List.of();
+            }
+
+            AtomicInteger contador = new AtomicInteger(1);
+            return detalhe.tracks().data().stream()
+                    .map(t -> {
+                        int pos = (t.trackPosition() != null && t.trackPosition() > 0)
+                                ? t.trackPosition()
+                                : contador.getAndIncrement();
+                        return new DeezerFaixaDTO(
+                                t.id(),
+                                pos,
+                                t.title(),
+                                t.duration() != null ? t.duration() : 0,
+                                t.preview() == null ? "" : t.preview()
+                        );
+                    })
+                    .toList();
+        } catch (Exception ex) {
+            log.warn("Não foi possível carregar faixas do álbum {} no Deezer: {}", deezerAlbumId, ex.getMessage());
+            return List.of();
         }
     }
 
@@ -417,8 +452,6 @@ public class DeezerService implements DeezerIService {
         return "";
     }
 
-    // === Records internos para desserialização da API do Deezer ===
-
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record DzTrackSearchResponse(List<DzTrackItem> data) {}
 
@@ -467,7 +500,12 @@ public class DeezerService implements DeezerIService {
     private record DzTrackList(List<DzTrackResumo> data) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private record DzTrackResumo(Long id, String title, String preview) {}
+    private record DzTrackResumo(
+            Long id,
+            String title,
+            Integer duration,
+            @JsonProperty("track_position") Integer trackPosition,
+            String preview) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record DzArtistSearchResponse(List<DzArtistInfo> data) {}

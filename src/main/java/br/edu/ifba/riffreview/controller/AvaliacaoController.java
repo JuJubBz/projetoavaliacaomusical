@@ -25,10 +25,6 @@ public class AvaliacaoController {
 
     private final AvaliacaoIService avaliacaoService;
 
-    /**
-     * Lista avaliações com filtros opcionais da tela Explorar:
-     * tipo (MUSICA, ALBUM, ARTISTA), genero, notaMin (1..5) e ordem (recentes | mais_votadas).
-     */
     @GetMapping
     public ResponseEntity<List<AvaliacaoResponseDTO>> listar(
             @RequestParam(required = false) TipoObra tipo,
@@ -59,8 +55,10 @@ public class AvaliacaoController {
     }
 
     @PutMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<AvaliacaoResponseDTO> update(@Valid @RequestBody AvaliacaoUpdateRequestDTO dto) {
-        return ResponseEntity.ok(avaliacaoService.update(dto));
+    public ResponseEntity<AvaliacaoResponseDTO> update(
+            @Valid @RequestBody AvaliacaoUpdateRequestDTO dto,
+            @RequestParam(required = false) Long autorId) {
+        return ResponseEntity.ok(avaliacaoService.update(dto, autorId));
     }
 
     /** Incrementa o voto/curtida de um card. */
@@ -70,8 +68,10 @@ public class AvaliacaoController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        avaliacaoService.delete(id);
+    public ResponseEntity<Void> delete(
+            @PathVariable Long id,
+            @RequestParam(required = false) Long autorId) {
+        avaliacaoService.delete(id, autorId);
         return ResponseEntity.noContent().build();
     }
 }

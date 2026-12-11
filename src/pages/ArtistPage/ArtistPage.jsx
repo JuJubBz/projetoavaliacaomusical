@@ -6,11 +6,18 @@ import { api } from '../../services/api';
 import './ArtistPage.css';
 
 /**
- * Tela "Perfil do artista" (PDF pág. 3):
+ * Tela "Perfil do artista":
  * Organizado em abas: Visão geral, Álbuns e Músicas.
- * Cada álbum e música exibe sua nota média e atalho para avaliar.
+ * Clicar em um álbum ou música abre a página completa da obra (RF30).
  */
-export function ArtistPage({ artistaId, onAbrirCard, onCurtirCard, onAvaliarObra, versaoFeed }) {
+export function ArtistPage({
+  artistaId,
+  onAbrirCard,
+  onCurtirCard,
+  onIrParaObra,
+  onAvaliarObra,
+  versaoFeed,
+}) {
   const { exigirLogin } = useAuth();
   const [detalhe, setDetalhe] = useState(null);
   const [aba, setAba] = useState('geral');
@@ -45,9 +52,21 @@ export function ArtistPage({ artistaId, onAbrirCard, onCurtirCard, onAvaliarObra
       <div className="rr-artist-works">
         {lista.map((obra) => (
           <div key={obra.id} className="rr-work-card">
-            <img src={obra.capaUrl} alt={obra.titulo} className="rr-work-cover" />
+            <img
+              src={obra.capaUrl}
+              alt={obra.titulo}
+              className="rr-work-cover"
+              style={{ cursor: 'pointer' }}
+              onClick={() => onIrParaObra && onIrParaObra(obra.id)}
+            />
             <div className="rr-work-info">
-              <strong>{obra.titulo}</strong>
+              <button
+                type="button"
+                className="rr-link-btn"
+                onClick={() => onIrParaObra && onIrParaObra(obra.id)}
+              >
+                <strong>{obra.titulo}</strong>
+              </button>
               <span className="rr-muted">
                 {obra.anoLancamento || '—'} • {obra.genero}
               </span>

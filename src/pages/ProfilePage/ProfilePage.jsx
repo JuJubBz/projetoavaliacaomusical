@@ -6,16 +6,27 @@ import { api } from '../../services/api';
 import './ProfilePage.css';
 
 /**
- * Tela "Perfil pessoal" (PDF pág. 3):
- * - No topo: resumo curto do gosto musical e artistas, álbuns e músicas favoritos.
- * - Abaixo, ocupando a maior parte da página: grade com todas as avaliações que a pessoa fez.
- * - O perfil é igual para o dono e para quem chega pela busca; o dono vê também o botão "Editar perfil".
+ * Tela "Perfil pessoal":
+ * - No topo: resumo curto do gosto musical, artistas/álbuns/músicas favoritos
+ *   e botão "Compartilhar perfil" (RF31).
+ * - Abaixo: grade com todas as avaliações do usuário, com controles de Editar (RF17)
+ *   e Excluir com confirmação (RF18) quando o visitante for o dono do perfil.
  */
-export function ProfilePage({ userId, onAbrirCard, onCurtirCard, versaoFeed }) {
+export function ProfilePage({
+  userId,
+  onAbrirCard,
+  onEditarCard,
+  onCurtirCard,
+  onFeedAlterado,
+  versaoFeed,
+}) {
   const { usuario: usuarioLogado, atualizarSessao, sair } = useAuth();
   const [perfil, setPerfil] = useState(null);
   const [avaliacoes, setAvaliacoes] = useState([]);
   const [editando, setEditando] = useState(false);
+  const [copiadoPerfil, setCopiadoPerfil] = useState(false);
+  const [confirmandoId, setConfirmandoId] = useState(null);
+  const [excluindoId, setExcluindoId] = useState(null);
   const [form, setForm] = useState({
     nome: '',
     email: '',
@@ -31,6 +42,7 @@ export function ProfilePage({ userId, onAbrirCard, onCurtirCard, versaoFeed }) {
   useEffect(() => {
     if (!userId) return;
     let ativo = true;
+    setConfirmandoId(null);
 
     Promise.all([api.buscarUsuarioPorId(userId), api.listarAvaliacoesPorAutor(userId)])
       .then(([dadosPerfil, dadosAvaliacoes]) => {
@@ -68,6 +80,43 @@ export function ProfilePage({ userId, onAbrirCard, onCurtirCard, versaoFeed }) {
     }
   };
 
+  const handleCompartilharPerfil = async () => {
+    if (!perfil) return;
+    const url = new URL(window.location.origin + window.location.pathname);
+    url.searchParams.set('pagina', 'perfil');
+    url.searchParams.set('userId', String(perfil.id));
+    const link = url.toString();
+
+    try {
+      await navigator.clipboard.writeText(link);
+    } catch {
+      const inputTemp = document.createElement('input');
+      inputTemp.value = link;
+      document.body.appendChild(inputTemp);
+      inputTemp.select();
+      document.execCommand('copy');
+      document.body.removeChild(inputTemp);
+    }
+
+    setCopiadoPerfil(true);
+    setTimeout(() => setCopiadoPerfil(false), 2500);
+  };
+
+  const handleExcluirAvaliacao = async (avaliacaoId) => {
+    if (!usuarioLogado) return;
+    setExcluindoId(avaliacaoId);
+    try {
+      await api.excluirAvaliacao(avaliacaoId, usuarioLogado.id);
+      setAvaliacoes((prev) => prev.filter((item) => item.id !== avaliacaoId));
+      setConfirmandoId(null);
+      if (onFeedAlterado) onFeedAlterado();
+    } catch (err) {
+      setErro(err.message || 'Erro ao excluir avaliação.');
+    } finally {
+      setExcluindoId(null);
+    }
+  };
+
   if (erro && !perfil) return <p className="rr-status-error">{erro}</p>;
   if (!perfil) return <p>Carregando perfil...</p>;
 
@@ -79,20 +128,29 @@ export function ProfilePage({ userId, onAbrirCard, onCurtirCard, versaoFeed }) {
         <div className="rr-profile-info">
           <div className="rr-profile-top-row">
             <h1>{perfil.nome}</h1>
-            {ehDono && (
-              <div className="rr-profile-owner-actions">
-                <button
-                  type="button"
-                  className="btn btn-outline rr-btn-sm"
-                  onClick={() => setEditando((prev) => !prev)}
-                >
-                  {editando ? 'Cancelar' : 'Editar perfil'}
-                </button>
-                <button type="button" className="btn btn-outline rr-btn-sm" onClick={sair}>
-                  Sair
-                </button>
-              </div>
-            )}
+            <div className="rr-profile-owner-actions">
+              <button
+                type="button"
+                className="btn btn-outline rr-btn-sm"
+                onClick={handleCompartilharPerfil}
+              >
+                {copiadoPerfil ? '✓ Link copiado!' : '🔗 Compartilhar perfil'}
+              </button>
+              {ehDono && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-outline rr-btn-sm"
+                    onClick={() => setEditando((prev) => !prev)}
+                  >
+                    {editando ? 'Cancelar' : 'Editar perfil'}
+                  </button>
+                  <button type="button" className="btn btn-outline rr-btn-sm" onClick={sair}>
+                    Sair
+                  </button>
+                </>
+              )}
+            </div>
           </div>
 
           <p className="rr-profile-bio">
@@ -175,12 +233,58 @@ export function ProfilePage({ userId, onAbrirCard, onCurtirCard, versaoFeed }) {
       ) : (
         <MasonryGrid>
           {avaliacoes.map((av) => (
-            <ReviewCard
-              key={av.id}
-              avaliacao={av}
-              onAbrir={onAbrirCard}
-              onCurtir={onCurtirCard}
-            />
+            <div key={av.id} className="rr-profile-card-wrap">
+              <ReviewCard
+                avaliacao={av}
+                onAbrir={onAbrirCard}
+                onCurtir={onCurtirCard}
+              />
+
+              {ehDono && (
+                <div className="rr-profile-card-controls">
+                  {confirmandoId === av.id ? (
+                    <>
+                      <span className="rr-inline-confirm-text">Excluir card?</span>
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        disabled={excluindoId === av.id}
+                        onClick={() => setConfirmandoId(null)}
+                      >
+                        Não
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-danger"
+                        disabled={excluindoId === av.id}
+                        onClick={() => handleExcluirAvaliacao(av.id)}
+                      >
+                        {excluindoId === av.id ? '...' : 'Sim'}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        onClick={() =>
+                          onEditarCard ? onEditarCard(av) : onAbrirCard(av)
+                        }
+                      >
+                        ✏️ Editar
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-danger-outline"
+                        onClick={() => setConfirmandoId(av.id)}
+                      >
+                        🗑️ Excluir
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           ))}
         </MasonryGrid>
       )}
