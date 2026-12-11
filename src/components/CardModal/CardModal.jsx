@@ -188,7 +188,7 @@ export function CardModal({
         <div className={styles.principal}>
           <div className={styles.colunaCapa}>
             <Capa url={avaliacao.obraCapaUrl} cor={avaliacao.obraCor} alt={`Capa de ${avaliacao.obraTitulo}`} className={styles.capa} />
-            <Player url={avaliacao.obraTrechoAudioUrl} faixa={avaliacao.obraFaixa || avaliacao.obraTitulo} />
+            <Player url={avaliacao.obraTrechoAudioUrl} faixa={avaliacao.obraFaixa || avaliacao.obraTitulo} artista={avaliacao.artistaNome} />
           </div>
 
           <div className={styles.colunaTexto}>
