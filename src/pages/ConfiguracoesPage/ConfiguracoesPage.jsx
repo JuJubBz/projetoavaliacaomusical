@@ -1,0 +1,378 @@
+import { Camera, LogOut, Lock, Moon, Music, User } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Avatar } from '../../components/Avatar/Avatar';
+import { BuscaFavoritos } from '../../components/BuscaFavoritos/BuscaFavoritos';
+import { useAuth } from '../../context/AuthContext';
+import { sugerirUsername, useSocial } from '../../context/SocialContext';
+import { useTema } from '../../context/TemaContext';
+import { useUi } from '../../context/UiContext';
+import { GENEROS } from '../../data/exemplo';
+import * as dados from '../../services/dados';
+import { nomePublico } from '../../utils/formatar';
+import styles from './ConfiguracoesPage.module.css';
+
+const SECOES = [
+  { id: 'perfil', rotulo: 'Perfil', Icone: User },
+  { id: 'gosto', rotulo: 'Gosto musical', Icone: Music },
+  { id: 'aparencia', rotulo: 'Aparência', Icone: Moon },
+  { id: 'conta', rotulo: 'Conta', Icone: Lock },
+];
+
+const USERNAME_VALIDO = /^[a-z0-9_.]{3,20}$/;
+const LIMITE_BIO = 160;
+const TAMANHO_MAX_FOTO = 2 * 1024 * 1024;
+
+/** Junta os favoritos escolhidos no formato salvo no banco: "12,15,7". */
+const paraTexto = (itens) => itens.map((i) => i.id ?? i.titulo).join(',');
+
+/**
+ * D6 · Configurações: Perfil, Gosto musical, Aparência e Conta.
+ * No computador, menu à esquerda; no celular, as seções viram abas no topo.
+ */
+export function ConfiguracoesPage({ secao = 'perfil', navegar }) {
+  const { usuario, atualizarSessao, sair } = useAuth();
+  const ativa = SECOES.some((s) => s.id === secao) ? secao : 'perfil';
+
+  if (!usuario) return null;
+
+  return (
+    <div className={styles.pagina}>
+      <aside className={styles.menu}>
+        <h1 className={styles.titulo}>Configurações</h1>
+        <nav className={styles.secoes} aria-label="Seções das configurações">
+          {SECOES.map(({ id, rotulo, Icone }) => (
+            <button
+              key={id}
+              type="button"
+              className={`${styles.secao} ${ativa === id ? styles.secaoAtiva : ''}`}
+              aria-current={ativa === id ? 'page' : undefined}
+              onClick={() => navegar('configuracoes', { secao: id })}
+            >
+              <Icone size={18} aria-hidden="true" />
+              {rotulo}
+            </button>
+          ))}
+          <button
+            type="button"
+            className={`${styles.secao} ${styles.sair}`}
+            onClick={() => {
+              sair();
+              navegar('inicio');
+            }}
+          >
+            <LogOut size={18} aria-hidden="true" />
+            Sair
+          </button>
+        </nav>
+      </aside>
+
+      <section className={styles.painel}>
+        {ativa === 'perfil' && <SecaoPerfil usuario={usuario} atualizarSessao={atualizarSessao} navegar={navegar} />}
+        {ativa === 'gosto' && <SecaoGosto usuario={usuario} navegar={navegar} />}
+        {ativa === 'aparencia' && <SecaoAparencia />}
+        {ativa === 'conta' && <SecaoConta usuario={usuario} />}
+      </section>
+    </div>
+  );
+}
+
+/* ---------- Perfil ---------- */
+
+function SecaoPerfil({ usuario, atualizarSessao, navegar }) {
+  const { perfil, salvarPerfil, usernameDisponivel } = useSocial();
+  const { avisar } = useUi();
+  const inputFoto = useRef(null);
+  const [carregado, setCarregado] = useState(null);
+  const [form, setForm] = useState(null);
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    let ativo = true;
+    dados
+      .buscarPerfil(usuario.id)
+      .then((p) => ativo && setCarregado(p))
+      .catch(() => ativo && setCarregado(usuario));
+    return () => {
+      ativo = false;
+    };
+  }, [usuario]);
+
+  // Monta o formulário com o que veio do servidor e com o que está salvo no navegador
+  useEffect(() => {
+    if (!carregado) return;
+    setForm({
+      nome: carregado.nome || '',
+      nomeExibicao: nomePublico(carregado),
+      username: perfil?.username || sugerirUsername(carregado.nome),
+      bio: carregado.bio || perfil?.bio || '',
+      generos: perfil?.generos || [],
+      foto: perfil?.foto || null,
+    });
+  }, [carregado, perfil]);
+
+  if (!form) return <p className={styles.carregando}>Carregando...</p>;
+
+  const mudar = (campo, valor) => setForm({ ...form, [campo]: valor });
+  const erroUsername = !USERNAME_VALIDO.test(form.username)
+    ? 'Use de 3 a 20 letras minúsculas, números, ponto ou _.'
+    : !usernameDisponivel(form.username)
+      ? 'Este nome de usuário já está em uso.'
+      : '';
+  const erroNome = form.nome.trim().length < 2 ? 'Digite o nome do cadastro.' : '';
+  const erroPublico = form.nomeExibicao.trim().length < 2 ? 'Digite como quer aparecer para os outros.' : '';
+
+  const escolherFoto = (e) => {
+    const arquivo = e.target.files?.[0];
+    e.target.value = '';
+    if (!arquivo) return;
+    if (!arquivo.type.startsWith('image/') || arquivo.size > TAMANHO_MAX_FOTO) {
+      avisar('Escolha uma imagem JPG ou PNG de até 2 MB.', { tipo: 'erro' });
+      return;
+    }
+    const leitor = new FileReader();
+    leitor.onload = () => mudar('foto', leitor.result);
+    leitor.readAsDataURL(arquivo);
+  };
+
+  const salvar = async (e) => {
+    e.preventDefault();
+    if (erroUsername || erroNome || erroPublico) return;
+    setSalvando(true);
+    try {
+      const nome = form.nome.trim();
+      // Se o nome público for igual ao do cadastro, não precisa guardar duas vezes
+      const nomeExibicao = form.nomeExibicao.trim() === nome ? '' : form.nomeExibicao.trim();
+      const salvo = await dados.atualizarPerfil(usuario, { nome, nomeExibicao, bio: form.bio.trim() });
+      salvarPerfil({ foto: form.foto, username: form.username, generos: form.generos, bio: form.bio.trim() });
+      atualizarSessao({ ...usuario, nome: salvo?.nome ?? nome, nomeExibicao: salvo?.nomeExibicao ?? nomeExibicao });
+      setCarregado(salvo || carregado);
+      avisar('Perfil salvo');
+    } catch (err) {
+      avisar(err.message || 'Não foi possível salvar. Tente de novo.', { tipo: 'erro' });
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <form className={styles.cartao} onSubmit={salvar} noValidate>
+      <h2>Perfil</h2>
+
+      <div className={styles.foto}>
+        <Avatar nome={form.nomeExibicao} foto={form.foto} tamanho={88} comIniciais />
+        <button type="button" className="btn btn-outline" onClick={() => inputFoto.current?.click()}>
+          <Camera size={16} aria-hidden="true" /> Trocar foto
+        </button>
+        {form.foto && (
+          <button type="button" className={styles.linkPerigo} onClick={() => mudar('foto', null)}>
+            Remover
+          </button>
+        )}
+        <input ref={inputFoto} type="file" accept="image/*" hidden onChange={escolherFoto} />
+      </div>
+
+      <div className={styles.duasColunas}>
+        <Campo id="cfg-publico" rotulo="Nome público" ajuda="É o nome que aparece nos seus cards, comentários e no perfil." erro={erroPublico}>
+          <input id="cfg-publico" value={form.nomeExibicao} maxLength={60} onChange={(e) => mudar('nomeExibicao', e.target.value)} />
+        </Campo>
+        <Campo id="cfg-username" rotulo="Nome de usuário" erro={erroUsername}>
+          <div className={styles.comPrefixo}>
+            <span>@</span>
+            <input
+              id="cfg-username"
+              value={form.username}
+              maxLength={20}
+              onChange={(e) => mudar('username', e.target.value.toLowerCase().replace(/\s/g, ''))}
+            />
+          </div>
+        </Campo>
+      </div>
+
+      <Campo id="cfg-nome" rotulo="Nome do cadastro" ajuda="Só você vê. Fica guardado na sua conta." erro={erroNome}>
+        <input id="cfg-nome" value={form.nome} maxLength={120} onChange={(e) => mudar('nome', e.target.value)} />
+      </Campo>
+
+      <Campo id="cfg-bio" rotulo="Bio" ajuda={`${form.bio.length}/${LIMITE_BIO}`}>
+        <textarea id="cfg-bio" value={form.bio} maxLength={LIMITE_BIO} onChange={(e) => mudar('bio', e.target.value)} />
+      </Campo>
+
+      <div className={styles.campo}>
+        <span className={styles.rotulo} id="cfg-generos">
+          Gêneros
+        </span>
+        <div className={styles.chips} role="group" aria-labelledby="cfg-generos">
+          {GENEROS.map((g) => {
+            const ativo = form.generos.includes(g);
+            return (
+              <button
+                key={g}
+                type="button"
+                aria-pressed={ativo}
+                className={`${styles.chip} ${ativo ? styles.chipAtivo : ''}`}
+                onClick={() => mudar('generos', ativo ? form.generos.filter((x) => x !== g) : [...form.generos, g])}
+              >
+                {g}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className={styles.botoes}>
+        <button type="button" className="btn btn-outline" onClick={() => navegar('perfil', { userId: usuario.id })}>
+          Cancelar
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={salvando}>
+          {salvando ? 'Salvando...' : 'Salvar'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/* ---------- Gosto musical (favoritos por busca) ---------- */
+
+function SecaoGosto({ usuario, navegar }) {
+  const { avisar } = useUi();
+  const [artistas, setArtistas] = useState(null);
+  const [albuns, setAlbuns] = useState([]);
+  const [musicas, setMusicas] = useState([]);
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    let ativo = true;
+    dados
+      .buscarPerfil(usuario.id)
+      .then((p) =>
+        Promise.all([
+          dados.carregarFavoritos(p.artistasFavoritos, 'ARTISTA'),
+          dados.carregarFavoritos(p.albunsFavoritos, 'ALBUM'),
+          dados.carregarFavoritos(p.musicasFavoritas, 'MUSICA'),
+        ]),
+      )
+      .then(([a, al, m]) => {
+        if (!ativo) return;
+        setArtistas(a);
+        setAlbuns(al);
+        setMusicas(m);
+      })
+      .catch(() => ativo && setArtistas([]));
+    return () => {
+      ativo = false;
+    };
+  }, [usuario]);
+
+  if (!artistas) return <p className={styles.carregando}>Carregando...</p>;
+
+  const salvar = async () => {
+    setSalvando(true);
+    try {
+      await dados.atualizarPerfil(usuario, {
+        artistasFavoritos: paraTexto(artistas),
+        albunsFavoritos: paraTexto(albuns),
+        musicasFavoritas: paraTexto(musicas),
+      });
+      avisar('Favoritos salvos');
+    } catch (err) {
+      avisar(err.message || 'Não foi possível salvar. Tente de novo.', { tipo: 'erro' });
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <div className={styles.cartao}>
+      <h2>Gosto musical</h2>
+      <p className={styles.descricao}>Pesquise e escolha até 5 de cada. Eles aparecem em destaque no seu perfil.</p>
+
+      <BuscaFavoritos tipo="ARTISTA" titulo="Artistas favoritos" placeholder="Buscar artista" itens={artistas} onChange={setArtistas} />
+      <BuscaFavoritos tipo="ALBUM" titulo="Álbuns favoritos" placeholder="Buscar álbum" itens={albuns} onChange={setAlbuns} />
+      <BuscaFavoritos tipo="MUSICA" titulo="Músicas favoritas" placeholder="Buscar música" itens={musicas} onChange={setMusicas} />
+
+      <div className={styles.botoes}>
+        <button type="button" className="btn btn-outline" onClick={() => navegar('perfil', { userId: usuario.id })}>
+          Ver no perfil
+        </button>
+        <button type="button" className="btn btn-primary" onClick={salvar} disabled={salvando}>
+          {salvando ? 'Salvando...' : 'Salvar'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Aparência ---------- */
+
+const OPCOES_TEMA = [
+  { id: 'claro', rotulo: 'Claro', texto: 'Fundo branco e texto escuro.' },
+  { id: 'escuro', rotulo: 'Escuro', texto: 'Fundo quase preto. Mais confortável à noite.' },
+  { id: 'sistema', rotulo: 'Usar o do sistema', texto: 'Segue a configuração do computador ou celular.' },
+];
+
+function MiniTela({ tipo }) {
+  return (
+    <div className={`${styles.mini} ${styles[`mini_${tipo}`]}`} aria-hidden="true">
+      <span className={styles.miniBarra} />
+      <div className={styles.miniGrade}>
+        {[38, 52, 30, 46, 40].map((h, i) => (
+          <span key={i} style={{ height: h }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SecaoAparencia() {
+  const { tema, mudarTema } = useTema();
+  return (
+    <div className={styles.cartao}>
+      <h2>Aparência</h2>
+      <p className={styles.descricao}>Escolha como o RiffReview aparece para você. A mudança vale na hora, sem precisar salvar.</p>
+      <div className={styles.temas} role="radiogroup" aria-label="Tema">
+        {OPCOES_TEMA.map((op) => (
+          <button
+            key={op.id}
+            type="button"
+            role="radio"
+            aria-checked={tema === op.id}
+            className={`${styles.tema} ${tema === op.id ? styles.temaAtivo : ''}`}
+            onClick={() => mudarTema(op.id)}
+          >
+            <MiniTela tipo={op.id} />
+            <span className={styles.temaRotulo}>
+              <span className={styles.radio} />
+              {op.rotulo}
+            </span>
+            <span className={styles.temaTexto}>{op.texto}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Conta ---------- */
+
+function SecaoConta({ usuario }) {
+  return (
+    <div className={styles.cartao}>
+      <h2>Conta</h2>
+      <Campo id="cfg-email" rotulo="E-mail" ajuda="Usado para entrar. Não aparece para ninguém.">
+        <input id="cfg-email" value={usuario.email || ''} readOnly />
+      </Campo>
+      <p className={styles.descricao}>Trocar senha e excluir a conta chegam na próxima etapa.</p>
+    </div>
+  );
+}
+
+function Campo({ id, rotulo, ajuda, erro, children }) {
+  return (
+    <div className={`${styles.campo} ${erro ? styles.campoErro : ''}`}>
+      <label htmlFor={id} className={styles.rotulo}>
+        {rotulo}
+      </label>
+      {children}
+      {(erro || ajuda) && <span className={erro ? styles.erro : styles.ajuda}>{erro || ajuda}</span>}
+    </div>
+  );
+}
