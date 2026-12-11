@@ -1,119 +1,118 @@
 import { createContext, useCallback, useContext, useState } from 'react';
-import { api } from '../services/api';
+import * as dados from '../services/dados';
 
 const STORAGE_KEY = 'riffreview_usuario';
 const AuthContext = createContext(null);
 
+/**
+ * Sessão do usuário (visitante x logado) e o popup de login (A6).
+ * Quando o visitante tenta gravar algo, exigirLogin() abre o popup com um título
+ * que muda conforme a ação ("Entre para seguir Pitty") e, depois do login,
+ * conclui a ação que estava pendente.
+ */
 export function AuthProvider({ children }) {
-    const [usuario, setUsuario] = useState(() => {
-        try {
-            const salvo = localStorage.getItem(STORAGE_KEY);
-            return salvo ? JSON.parse(salvo) : null;
-        } catch {
-            return null;
-        }
-    });
+  const [usuario, setUsuario] = useState(() => {
+    try {
+      const salvo = localStorage.getItem(STORAGE_KEY);
+      return salvo ? JSON.parse(salvo) : null;
+    } catch {
+      return null;
+    }
+  });
 
-    const [modalLoginAberto, setModalLoginAberto] = useState(false);
-    const [acaoPendente, setAcaoPendente] = useState(null);
+  const [modalLoginAberto, setModalLoginAberto] = useState(false);
+  const [motivoLogin, setMotivoLogin] = useState('');
+  const [acaoPendente, setAcaoPendente] = useState(null);
 
-    const salvarSessao = useCallback((dadosUsuario) => {
-        setUsuario(dadosUsuario);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(dadosUsuario));
-    }, []);
+  const salvarSessao = useCallback((dadosUsuario) => {
+    setUsuario(dadosUsuario);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(dadosUsuario));
+  }, []);
 
-    const abrirLogin = useCallback((callback = null) => {
-        if (typeof callback === 'function') {
-            setAcaoPendente(() => callback);
-        } else {
-            setAcaoPendente(null);
-        }
-        setModalLoginAberto(true);
-    }, []);
+  /** motivo: texto curto que completa "Entre para ...", ex.: "seguir Pitty". */
+  const abrirLogin = useCallback((callback = null, motivo = '') => {
+    setAcaoPendente(typeof callback === 'function' ? () => callback : null);
+    setMotivoLogin(motivo);
+    setModalLoginAberto(true);
+  }, []);
 
-    const fecharLogin = useCallback(() => {
-        setModalLoginAberto(false);
+  const fecharLogin = useCallback(() => {
+    setModalLoginAberto(false);
+    setAcaoPendente(null);
+    setMotivoLogin('');
+  }, []);
+
+  const exigirLogin = useCallback(
+    (callback, motivo = '') => {
+      if (usuario) {
+        callback(usuario);
+        return;
+      }
+      abrirLogin(callback, motivo);
+    },
+    [usuario, abrirLogin],
+  );
+
+  const entrar = useCallback(
+    async (email, senha) => {
+      const dadosUsuario = await dados.entrar(email, senha);
+      salvarSessao(dadosUsuario);
+      setModalLoginAberto(false);
+      if (acaoPendente) {
+        const acao = acaoPendente;
         setAcaoPendente(null);
-    }, []);
+        // Espera o React aplicar o novo usuário antes de concluir a ação
+        setTimeout(() => acao(dadosUsuario), 0);
+      }
+      return dadosUsuario;
+    },
+    [acaoPendente, salvarSessao],
+  );
 
-    const exigirLogin = useCallback(
-        (callback) => {
-            if (usuario) {
-                callback();
-                return;
-            }
-            abrirLogin(callback);
-        },
-        [usuario, abrirLogin],
-    );
+  /** O cadastro não conclui a ação pendente: antes a pessoa passa pelo onboarding. */
+  const cadastrar = useCallback(
+    async (payload) => {
+      const dadosUsuario = await dados.cadastrar(payload);
+      salvarSessao(dadosUsuario);
+      setModalLoginAberto(false);
+      setAcaoPendente(null);
+      return dadosUsuario;
+    },
+    [salvarSessao],
+  );
 
-    const concluirPosLogin = useCallback(
-        (dadosUsuario) => {
-            salvarSessao(dadosUsuario);
-            setModalLoginAberto(false);
-            if (acaoPendente) {
-                const fn = acaoPendente;
-                setAcaoPendente(null);
-                fn();
-            }
-        },
-        [acaoPendente, salvarSessao],
-    );
+  const atualizarSessao = useCallback((dadosAtualizados) => salvarSessao(dadosAtualizados), [salvarSessao]);
 
-    const entrar = useCallback(
-        async (email, senha) => {
-            const dadosUsuario = await api.login({ email, senha });
-            concluirPosLogin(dadosUsuario);
-            return dadosUsuario;
-        },
-        [concluirPosLogin],
-    );
+  const sair = useCallback(() => {
+    setUsuario(null);
+    localStorage.removeItem(STORAGE_KEY);
+  }, []);
 
-    const cadastrar = useCallback(
-        async (payload) => {
-            const dadosUsuario = await api.cadastrarUsuario(payload);
-            concluirPosLogin(dadosUsuario);
-            return dadosUsuario;
-        },
-        [concluirPosLogin],
-    );
-
-    const atualizarSessao = useCallback(
-        (dadosAtualizados) => {
-            salvarSessao(dadosAtualizados);
-        },
-        [salvarSessao],
-    );
-
-    const sair = useCallback(() => {
-        setUsuario(null);
-        localStorage.removeItem(STORAGE_KEY);
-    }, []);
-
-    return (
-        <AuthContext.Provider
-            value={{
-                usuario,
-                estaLogado: Boolean(usuario),
-                modalLoginAberto,
-                abrirLogin,
-                fecharLogin,
-                exigirLogin,
-                entrar,
-                cadastrar,
-                atualizarSessao,
-                sair,
-            }}
-        >
-            {children}
-        </AuthContext.Provider>
-    );
+  return (
+    <AuthContext.Provider
+      value={{
+        usuario,
+        estaLogado: Boolean(usuario),
+        modalLoginAberto,
+        motivoLogin,
+        abrirLogin,
+        fecharLogin,
+        exigirLogin,
+        entrar,
+        cadastrar,
+        atualizarSessao,
+        sair,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {
-    const ctx = useContext(AuthContext);
-    if (!ctx) {
-        throw new Error('useAuth deve ser usado dentro de AuthProvider');
-    }
-    return ctx;
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error('useAuth deve ser usado dentro de AuthProvider');
+  }
+  return ctx;
 }

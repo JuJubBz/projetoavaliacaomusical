@@ -3,191 +3,161 @@ import { BottomNav } from './components/BottomNav/BottomNav';
 import { CardModal } from './components/CardModal/CardModal';
 import { Header } from './components/Header/Header';
 import { LoginModal } from './components/LoginModal/LoginModal';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { SocialProvider, useSocial } from './context/SocialContext';
+import { TemaProvider } from './context/TemaContext';
+import { UiProvider } from './context/UiContext';
 import { ArtistPage } from './pages/ArtistPage/ArtistPage';
+import { CadastroPage } from './pages/Auth/CadastroPage';
+import { LoginPage } from './pages/Auth/LoginPage';
+import { OnboardingPage } from './pages/Auth/OnboardingPage';
+import { ConfiguracoesPage } from './pages/ConfiguracoesPage/ConfiguracoesPage';
 import { CreateReviewPage } from './pages/CreateReviewPage/CreateReviewPage';
 import { ExplorePage } from './pages/ExplorePage/ExplorePage';
 import { HomePage } from './pages/HomePage/HomePage';
 import { ProfilePage } from './pages/ProfilePage/ProfilePage';
 import { SearchPage } from './pages/SearchPage/SearchPage';
 import { WorkPage } from './pages/WorkPage/WorkPage';
-import { api } from './services/api';
+import * as dados from './services/dados';
+
+/** Telas de conta: sem cabeçalho e sem barra inferior (layout próprio, A1 a A9). */
+const PAGINAS_DE_CONTA = ['cadastro', 'entrar', 'onboarding'];
+/** Parâmetros numéricos que vão para a URL. */
+const PARAMS_NUMERICOS = ['userId', 'artistaId', 'obraId', 'avaliacaoId'];
 
 function lerEstadoDaUrl() {
   const sp = new URLSearchParams(window.location.search);
-  const pagina = sp.get('pagina') || 'inicio';
   const params = {};
-
-  if (sp.get('userId')) params.userId = Number(sp.get('userId'));
-  if (sp.get('artistaId')) params.artistaId = Number(sp.get('artistaId'));
-  if (sp.get('obraId')) params.obraId = Number(sp.get('obraId'));
+  PARAMS_NUMERICOS.forEach((nome) => {
+    if (sp.get(nome)) params[nome] = Number(sp.get(nome));
+  });
   if (sp.get('termo')) params.termo = sp.get('termo');
-
+  if (sp.get('secao')) params.secao = sp.get('secao');
   const cardId = sp.get('card') ? Number(sp.get('card')) : null;
-  return { rota: { pagina, params }, cardId };
+  return { rota: { pagina: sp.get('pagina') || 'inicio', params }, cardId };
 }
 
 function sincronizarUrl(rota, cardId = null, replace = false) {
   const url = new URL(window.location.href);
   url.search = '';
-
-  if (rota.pagina && rota.pagina !== 'inicio') {
-    url.searchParams.set('pagina', rota.pagina);
-  }
-  if (rota.params?.userId) url.searchParams.set('userId', String(rota.params.userId));
-  if (rota.params?.artistaId) url.searchParams.set('artistaId', String(rota.params.artistaId));
-  if (rota.params?.obraId) url.searchParams.set('obraId', String(rota.params.obraId));
-  if (rota.params?.termo) url.searchParams.set('termo', rota.params.termo);
+  if (rota.pagina && rota.pagina !== 'inicio') url.searchParams.set('pagina', rota.pagina);
+  [...PARAMS_NUMERICOS, 'termo', 'secao'].forEach((nome) => {
+    if (rota.params?.[nome]) url.searchParams.set(nome, String(rota.params[nome]));
+  });
   if (cardId) url.searchParams.set('card', String(cardId));
-
   const destino = `${url.pathname}${url.search}`;
-  if (replace) {
-    window.history.replaceState({}, '', destino);
-  } else {
-    window.history.pushState({}, '', destino);
-  }
+  if (replace) window.history.replaceState({}, '', destino);
+  else window.history.pushState({}, '', destino);
 }
 
 /**
  * Componente raiz do RiffReview.
- * Centraliza a navegação sincronizada com a URL (RF31), a nova página de Obra (RF30)
- * e os popups globais (Card aberto com edição/exclusão RF17-RF18 e Login).
+ * Cuida da navegação sincronizada com a URL (?pagina=...&card=...), do card aberto (C1)
+ * e do popup de login (A6). Quem acabou de criar conta é levado ao onboarding.
  */
 function RiffReviewApp() {
+  const { usuario } = useAuth();
+  const { perfil } = useSocial();
   const [rota, setRota] = useState(() => lerEstadoDaUrl().rota);
-  const [cardAberto, setCardAberto] = useState(null);
-  const [modoEdicaoModal, setModoEdicaoModal] = useState(false);
+  // { avaliacao, lista, focarComentarios }
+  const [card, setCard] = useState(null);
   const [versaoFeed, setVersaoFeed] = useState(0);
 
-  // Carrega card compartilhado via link (?card=ID) na abertura da página
-  useEffect(() => {
-    const { cardId } = lerEstadoDaUrl();
-    if (!cardId) return;
-
-    api
-      .buscarAvaliacaoPorId(cardId)
-      .then((av) => {
-        setCardAberto(av);
-        setModoEdicaoModal(false);
-      })
+  const carregarCardDaUrl = useCallback((cardId) => {
+    if (!cardId) {
+      setCard(null);
+      return;
+    }
+    dados
+      .buscarAvaliacao(cardId)
+      .then((avaliacao) => setCard({ avaliacao, lista: [] }))
       .catch(() => {
+        setCard(null);
         sincronizarUrl(lerEstadoDaUrl().rota, null, true);
       });
   }, []);
 
-  // Suporta botões Voltar/Avançar do navegador
+  // Card compartilhado por link (?card=ID) e botões Voltar/Avançar do navegador
   useEffect(() => {
-    const handlePopState = () => {
+    carregarCardDaUrl(lerEstadoDaUrl().cardId);
+    const voltar = () => {
       const { rota: novaRota, cardId } = lerEstadoDaUrl();
       setRota(novaRota);
-      if (cardId) {
-        api
-          .buscarAvaliacaoPorId(cardId)
-          .then((av) => {
-            setCardAberto(av);
-            setModoEdicaoModal(false);
-          })
-          .catch(() => setCardAberto(null));
-      } else {
-        setCardAberto(null);
-        setModoEdicaoModal(false);
-      }
+      carregarCardDaUrl(cardId);
     };
-
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+    window.addEventListener('popstate', voltar);
+    return () => window.removeEventListener('popstate', voltar);
+  }, [carregarCardDaUrl]);
 
   const navegar = useCallback((pagina, params = {}) => {
     const novaRota = { pagina, params };
     setRota(novaRota);
-    setCardAberto(null);
-    setModoEdicaoModal(false);
-    sincronizarUrl(novaRota, null, false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setCard(null);
+    sincronizarUrl(novaRota);
+    window.scrollTo({ top: 0 });
   }, []);
 
   const abrirCard = useCallback(
-    (avaliacao, editarDireto = false) => {
-      setCardAberto(avaliacao);
-      setModoEdicaoModal(editarDireto);
-      if (avaliacao?.id) {
-        sincronizarUrl(rota, avaliacao.id, false);
-      }
+    (avaliacao, opcoes = {}) => {
+      setCard((atual) => ({
+        avaliacao,
+        lista: opcoes.lista || atual?.lista || [],
+        focarComentarios: Boolean(opcoes.comentarios),
+      }));
+      sincronizarUrl(rota, avaliacao.id);
     },
     [rota],
   );
 
   const fecharCard = useCallback(() => {
-    setCardAberto(null);
-    setModoEdicaoModal(false);
-    sincronizarUrl(rota, null, false);
+    setCard(null);
+    sincronizarUrl(rota, null);
   }, [rota]);
 
-  const handleBuscar = (termo) => {
-    navegar('busca', { termo });
-  };
+  const atualizarFeed = () => setVersaoFeed((v) => v + 1);
+  const irParaPerfil = (userId) => navegar('perfil', { userId });
+  const avaliarObra = (obraId, obraInicial) => navegar('criar', { obraId, obraInicial });
 
-  const handleCurtirCard = async (avaliacaoId) => {
-    try {
-      const atualizada = await api.curtirAvaliacao(avaliacaoId);
-      setVersaoFeed((v) => v + 1);
-      if (cardAberto && cardAberto.id === avaliacaoId) {
-        setCardAberto(atualizada);
-      }
-    } catch {
-      // Erros de API podem ser exibidos via toast no futuro
-    }
-  };
+  // Vizinhos na grade de onde o card foi aberto (setas do C1)
+  const indice = card ? card.lista.findIndex((a) => a.id === card.avaliacao.id) : -1;
+  const anterior = indice > 0 ? card.lista[indice - 1] : null;
+  const proxima = indice >= 0 && indice < card.lista.length - 1 ? card.lista[indice + 1] : null;
 
-  const handleAvaliacaoAtualizada = (atualizada) => {
-    setCardAberto(atualizada);
-    setModoEdicaoModal(false);
-    setVersaoFeed((v) => v + 1);
-  };
-
-  const handleAvaliacaoExcluida = () => {
-    fecharCard();
-    setVersaoFeed((v) => v + 1);
-  };
+  // Conta nova que ainda não passou pelo onboarding
+  const precisaOnboarding = Boolean(usuario && perfil?.onboardingConcluido === false);
+  let pagina = precisaOnboarding ? 'onboarding' : rota.pagina;
+  if (usuario && !precisaOnboarding && PAGINAS_DE_CONTA.includes(pagina)) pagina = 'inicio';
+  if (!usuario && ['onboarding', 'criar', 'configuracoes'].includes(pagina)) pagina = 'entrar';
 
   const renderPagina = () => {
-    switch (rota.pagina) {
+    switch (pagina) {
+      case 'cadastro':
+        return <CadastroPage navegar={navegar} />;
+      case 'entrar':
+        return <LoginPage navegar={navegar} />;
+      case 'onboarding':
+        return <OnboardingPage navegar={navegar} />;
       case 'explorar':
-        return (
-          <ExplorePage
-            onAbrirCard={(av) => abrirCard(av, false)}
-            onCurtirCard={handleCurtirCard}
-            versaoFeed={versaoFeed}
-          />
-        );
+        return <ExplorePage onAbrirCard={abrirCard} versaoFeed={versaoFeed} />;
       case 'busca':
         return (
           <SearchPage
             termoBusca={rota.params.termo}
-            onIrParaPerfil={(userId) => navegar('perfil', { userId })}
+            onIrParaPerfil={irParaPerfil}
             onIrParaArtista={(artistaId) => navegar('artista', { artistaId })}
             onIrParaObra={(obraId) => navegar('obra', { obraId })}
-            onAvaliarObra={(obraId, obraInicial) => navegar('criar', { obraId, obraInicial })}
+            onAvaliarObra={avaliarObra}
           />
         );
       case 'perfil':
         return (
-          <ProfilePage
-            userId={rota.params.userId}
-            onAbrirCard={(av) => abrirCard(av, false)}
-            onEditarCard={(av) => abrirCard(av, true)}
-            onCurtirCard={handleCurtirCard}
-            onFeedAlterado={() => setVersaoFeed((v) => v + 1)}
-            versaoFeed={versaoFeed}
-          />
+          <ProfilePage userId={rota.params.userId} onAbrirCard={abrirCard} navegar={navegar} versaoFeed={versaoFeed} />
         );
       case 'artista':
         return (
           <ArtistPage
             artistaId={rota.params.artistaId}
-            onAbrirCard={(av) => abrirCard(av, false)}
-            onCurtirCard={handleCurtirCard}
+            onAbrirCard={abrirCard}
             onIrParaObra={(obraId) => navegar('obra', { obraId })}
             onAvaliarObra={(obraId) => navegar('criar', { obraId })}
             versaoFeed={versaoFeed}
@@ -197,71 +167,110 @@ function RiffReviewApp() {
         return (
           <WorkPage
             obraId={rota.params.obraId}
-            onAbrirCard={(av) => abrirCard(av, false)}
-            onCurtirCard={handleCurtirCard}
+            onAbrirCard={abrirCard}
             onIrParaArtista={(artistaId) => navegar('artista', { artistaId })}
-            onAvaliarObra={(obraId, obraInicial) => navegar('criar', { obraId, obraInicial })}
+            onAvaliarObra={avaliarObra}
             versaoFeed={versaoFeed}
           />
         );
+      case 'configuracoes':
+        return <ConfiguracoesPage secao={rota.params.secao} navegar={navegar} />;
       case 'criar':
         return (
           <CreateReviewPage
+            key={rota.params.avaliacaoId || 'nova'}
             obraIdInicial={rota.params.obraId}
             obraInicial={rota.params.obraInicial}
-            onPublicado={(userId) => {
-              setVersaoFeed((v) => v + 1);
-              navegar('perfil', { userId });
+            avaliacaoId={rota.params.avaliacaoId}
+            onPublicado={(avaliacao) => {
+              atualizarFeed();
+              navegar('inicio');
+              setTimeout(() => abrirCard(avaliacao), 0);
             }}
-            onCancelar={() => navegar('inicio')}
+            onCancelar={(original) => {
+              navegar('inicio');
+              if (original) setTimeout(() => abrirCard(original), 0);
+            }}
+            onEditarExistente={(avaliacao) => navegar('criar', { avaliacaoId: avaliacao.id })}
           />
         );
       case 'inicio':
       default:
         return (
-          <HomePage
-            onAbrirCard={(av) => abrirCard(av, false)}
-            onCurtirCard={handleCurtirCard}
-            navegar={navegar}
-            versaoFeed={versaoFeed}
-          />
+          <HomePage onAbrirCard={abrirCard} onIrParaAutor={irParaPerfil} navegar={navegar} versaoFeed={versaoFeed} />
         );
     }
   };
 
+  if (PAGINAS_DE_CONTA.includes(pagina)) {
+    return (
+      <>
+        {renderPagina()}
+        <LoginModal onCriarConta={() => navegar('cadastro')} />
+      </>
+    );
+  }
+
+  const semBarra = pagina === 'criar';
+
   return (
     <div className="rr-app">
-      <Header rotaAtual={rota.pagina} navegar={navegar} onBuscar={handleBuscar} />
+      <Header rotaAtual={pagina} navegar={navegar} onBuscar={(termo) => navegar('busca', { termo })} />
 
-      <main className="app-main">{renderPagina()}</main>
+      <main className={`app-main ${semBarra ? 'app-main--sem-barra' : ''}`}>{renderPagina()}</main>
 
-      <BottomNav rotaAtual={rota.pagina} navegar={navegar} />
+      {!semBarra && <BottomNav rotaAtual={pagina} navegar={navegar} />}
 
-      {/* Popup / Tela inteira de Card aberto */}
-      <CardModal
-        avaliacao={cardAberto}
-        modoEdicaoInicial={modoEdicaoModal}
-        onFechar={fecharCard}
-        onCurtir={handleCurtirCard}
-        onAvaliacaoAtualizada={handleAvaliacaoAtualizada}
-        onAvaliacaoExcluida={handleAvaliacaoExcluida}
-        onIrParaAutor={(userId) => navegar('perfil', { userId })}
-        onIrParaArtista={(artistaId) => navegar('artista', { artistaId })}
-        onIrParaObra={(obraId) => navegar('obra', { obraId })}
-        onAvaliarTambem={(obraId) => navegar('criar', { obraId })}
-        onSelecionarOutroCard={(outroCard) => abrirCard(outroCard, false)}
-      />
+      {card && (
+        <CardModal
+          avaliacao={card.avaliacao}
+          focarComentarios={card.focarComentarios}
+          anterior={anterior}
+          proxima={proxima}
+          onNavegarCard={(av, opcoes) => abrirCard(av, opcoes)}
+          onFechar={fecharCard}
+          onIrParaAutor={irParaPerfil}
+          onIrParaArtista={(artistaId) => navegar('artista', { artistaId })}
+          onIrParaObra={(obraId) => navegar('obra', { obraId })}
+          onAvaliarTambem={(av) =>
+            navegar('criar', {
+              obraId: av.obraId,
+              obraInicial: {
+                id: av.obraId,
+                titulo: av.obraTitulo,
+                tipo: av.obraTipo,
+                genero: av.obraGenero,
+                capaUrl: av.obraCapaUrl,
+                cor: av.obraCor,
+                ano: av.obraAno,
+                artistaId: av.artistaId,
+                artistaNome: av.artistaNome,
+              },
+            })
+          }
+          onEditar={(av) => navegar('criar', { avaliacaoId: av.id })}
+          onExcluida={() => {
+            fecharCard();
+            atualizarFeed();
+          }}
+        />
+      )}
 
-      {/* Popup de Login (só aparece quando visitante tenta gravar algo) */}
-      <LoginModal />
+      <LoginModal onCriarConta={() => navegar('cadastro')} />
     </div>
   );
 }
 
 export default function App() {
   return (
-    <AuthProvider>
-      <RiffReviewApp />
-    </AuthProvider>
+    <TemaProvider>
+      <AuthProvider>
+        <SocialProvider>
+          <UiProvider>
+            <RiffReviewApp />
+          </UiProvider>
+        </SocialProvider>
+      </AuthProvider>
+    </TemaProvider>
   );
 }

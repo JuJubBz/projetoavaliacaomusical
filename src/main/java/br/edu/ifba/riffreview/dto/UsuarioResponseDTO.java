@@ -11,5 +11,6 @@ public record UsuarioResponseDTO(
         String albunsFavoritos,
         String musicasFavoritas,
         LocalDateTime termosAceitosEm,
-        String versaoTermosAceitos) {
+        String versaoTermosAceitos,
+        String nomeExibicao) {
 }

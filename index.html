@@ -8,6 +8,16 @@
       content="RiffReview — Plataforma de avaliações musicais em cards no estilo Pinterest."
     />
     <title>RiffReview — Avaliações Musicais</title>
+    <!-- Aplica o tema salvo antes do React carregar, para a tela não piscar em branco -->
+    <script>
+      try {
+        var tema = localStorage.getItem('riffreview_tema') || 'claro';
+        if (tema === 'sistema') {
+          tema = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
+        }
+        document.documentElement.dataset.tema = tema;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <!-- Ponto de montagem da aplicação React -->

@@ -29,6 +29,10 @@ public class Usuario {
     @Column(name = "senha_hash", length = 120)
     private String senhaHash;
 
+    /** Nome mostrado para os outros (cards, perfil, comentários). Vazio = usa o nome do cadastro. */
+    @Column(name = "nome_exibicao", length = 60)
+    private String nomeExibicao;
+
     @Column(length = 400)
     private String bio;
 
@@ -57,4 +61,9 @@ public class Usuario {
 
     @Column(name = "criado_em", nullable = false)
     private LocalDateTime criadoEm = LocalDateTime.now();
+
+    /** Nome público: o nome de exibição, ou o nome do cadastro enquanto a pessoa não escolheu um. */
+    public String getNomePublico() {
+        return nomeExibicao == null || nomeExibicao.isBlank() ? nome : nomeExibicao;
+    }
 }

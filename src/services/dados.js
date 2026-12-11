@@ -1,0 +1,422 @@
+/**
+ * Camada entre as telas e a API.
+ *
+ * Cada função tenta primeiro o back-end (services/api.js). Se o servidor não responder
+ * (erro de conexão), usa os dados de exemplo (data/exemplo.js) e passa a usá-los direto
+ * nas próximas chamadas. Erros de verdade da API (400, 404...) continuam sendo lançados.
+ *
+ * O que for criado, editado ou excluído no modo de exemplo fica salvo no navegador (localStorage).
+ */
+import { api } from './api';
+import { nomePublico } from '../utils/formatar';
+import { ARTISTAS, AVALIACOES, CONTA_DEMO, OBRAS, USUARIOS } from '../data/exemplo';
+
+const CHAVE_ALTERACOES = 'riffreview_exemplo_alteracoes';
+const CHAVE_CONTAS = 'riffreview_contas_locais';
+
+let modoExemplo = false;
+
+export function estaEmModoExemplo() {
+  return modoExemplo;
+}
+
+/** Erro sem status HTTP = o fetch nem chegou ao servidor. */
+export function ehErroDeConexao(erro) {
+  return !erro || erro.status === undefined;
+}
+
+async function comReserva(chamadaApi, reserva) {
+  if (modoExemplo) return reserva();
+  try {
+    return await chamadaApi();
+  } catch (erro) {
+    if (!ehErroDeConexao(erro)) throw erro;
+    modoExemplo = true;
+    return reserva();
+  }
+}
+
+/* ---------- alterações feitas no modo de exemplo ---------- */
+
+function lerAlteracoes() {
+  try {
+    const salvo = JSON.parse(localStorage.getItem(CHAVE_ALTERACOES));
+    return { novas: [], editadas: {}, excluidas: [], ...salvo };
+  } catch {
+    return { novas: [], editadas: {}, excluidas: [] };
+  }
+}
+
+function salvarAlteracoes(alteracoes) {
+  try {
+    localStorage.setItem(CHAVE_ALTERACOES, JSON.stringify(alteracoes));
+  } catch {
+    // Sem espaço no navegador: a alteração vale só até recarregar a página
+  }
+}
+
+function avaliacoesDeExemplo() {
+  const { novas, editadas, excluidas } = lerAlteracoes();
+  // Nome público escolhido em Configurações também vale nas avaliações já publicadas
+  const nomes = {};
+  Object.entries(lerPerfisLocais()).forEach(([chave, perfil]) => {
+    if (perfil.nomeExibicao) nomes[chave.split(':')[1]] = perfil.nomeExibicao;
+  });
+  return [...novas, ...AVALIACOES]
+    .filter((a) => !excluidas.includes(a.id))
+    .map((a) => ({ ...a, ...(editadas[a.id] || {}), ...(nomes[a.autorId] ? { autorNome: nomes[a.autorId] } : {}) }));
+}
+
+/** Deixa as avaliações da API no mesmo formato das de exemplo. */
+export function normalizarAvaliacao(a) {
+  if (!a) return a;
+  return {
+    ...a,
+    util: a.util ?? a.curtidas ?? 0,
+    naoUtil: a.naoUtil ?? 0,
+    concordo: a.concordo ?? 0,
+    discordo: a.discordo ?? 0,
+    criadoEm: a.criadoEm ?? a.dataCriacao ?? a.createdAt ?? a.dataPublicacao ?? null,
+    obraFaixa: a.obraFaixa ?? a.obraTitulo,
+  };
+}
+
+const normalizarLista = (lista) => (Array.isArray(lista) ? lista.map(normalizarAvaliacao) : []);
+
+/* ---------- avaliações ---------- */
+
+export function listarAvaliacoes() {
+  return comReserva(
+    async () => normalizarLista(await api.listarAvaliacoes({ ordem: 'recentes' })),
+    async () => avaliacoesDeExemplo(),
+  );
+}
+
+export function buscarAvaliacao(id) {
+  return comReserva(
+    async () => normalizarAvaliacao(await api.buscarAvaliacaoPorId(id)),
+    async () => {
+      const encontrada = avaliacoesDeExemplo().find((a) => Number(a.id) === Number(id));
+      if (!encontrada) {
+        const erro = new Error('Esta avaliação não está mais disponível.');
+        erro.status = 404;
+        throw erro;
+      }
+      return encontrada;
+    },
+  );
+}
+
+export function listarAvaliacoesDaObra(obraId) {
+  return comReserva(
+    async () => normalizarLista(await api.listarAvaliacoesPorObra(obraId)),
+    async () => avaliacoesDeExemplo().filter((a) => Number(a.obraId) === Number(obraId)),
+  );
+}
+
+export function criarAvaliacao({ obra, nota, texto, imagemUrl }, usuario) {
+  return comReserva(
+    async () => {
+      let obraId = obra.id;
+      // Obra vinda da busca do Deezer ainda não existe no banco: importa antes
+      if (!obraId && obra.deezerId) {
+        const importada = await api.importarObraDeezer(obra);
+        obraId = importada.id;
+      }
+      const criada = await api.criarAvaliacao({ autorId: usuario.id, obraId, nota, texto });
+      return normalizarAvaliacao(criada);
+    },
+    async () => {
+      const alteracoes = lerAlteracoes();
+      const nova = {
+        id: Date.now(),
+        obraId: obra.id ?? `deezer-${obra.deezerId}`,
+        obraTitulo: obra.titulo,
+        obraTipo: obra.tipo,
+        obraGenero: obra.genero || '',
+        obraCapaUrl: imagemUrl || obra.capaUrl || null,
+        obraCor: obra.cor || '#2e4a3b',
+        obraAno: obra.ano,
+        obraFaixa: obra.faixa || obra.titulo,
+        obraTrechoAudioUrl: obra.trechoAudioUrl || null,
+        artistaId: obra.artistaId,
+        artistaNome: obra.artistaNome,
+        autorId: usuario.id,
+        autorNome: nomePublico(usuario),
+        nota,
+        texto,
+        util: 0,
+        naoUtil: 0,
+        concordo: 0,
+        discordo: 0,
+        criadoEm: new Date().toISOString(),
+        exemplo: true,
+      };
+      alteracoes.novas.unshift(nova);
+      salvarAlteracoes(alteracoes);
+      return nova;
+    },
+  );
+}
+
+export function atualizarAvaliacao(avaliacao, { nota, texto, imagemUrl }, usuario) {
+  return comReserva(
+    async () =>
+      normalizarAvaliacao(await api.atualizarAvaliacao({ id: avaliacao.id, nota, texto }, usuario.id)),
+    async () => {
+      const alteracoes = lerAlteracoes();
+      const mudancas = { nota, texto, editadaEm: new Date().toISOString() };
+      if (imagemUrl) mudancas.obraCapaUrl = imagemUrl;
+      const nova = alteracoes.novas.find((a) => a.id === avaliacao.id);
+      if (nova) Object.assign(nova, mudancas);
+      else alteracoes.editadas[avaliacao.id] = { ...(alteracoes.editadas[avaliacao.id] || {}), ...mudancas };
+      salvarAlteracoes(alteracoes);
+      return { ...avaliacao, ...mudancas };
+    },
+  );
+}
+
+export function excluirAvaliacao(avaliacao, usuario) {
+  return comReserva(
+    () => api.excluirAvaliacao(avaliacao.id, usuario.id),
+    async () => {
+      const alteracoes = lerAlteracoes();
+      alteracoes.novas = alteracoes.novas.filter((a) => a.id !== avaliacao.id);
+      alteracoes.excluidas.push(avaliacao.id);
+      salvarAlteracoes(alteracoes);
+      return null;
+    },
+  );
+}
+
+/* ---------- obras (passo 1 de Criar avaliação) ---------- */
+
+export function buscarObras(termo) {
+  const t = termo.trim().toLowerCase();
+  return comReserva(
+    async () => {
+      const lista = await api.buscarDeezer(termo);
+      return (lista || []).map((item) => ({ ...item, ano: item.ano ?? item.anoLancamento }));
+    },
+    async () =>
+      OBRAS.filter(
+        (o) => o.titulo.toLowerCase().includes(t) || o.artistaNome.toLowerCase().includes(t),
+      ).slice(0, 8),
+  );
+}
+
+export function buscarObra(id) {
+  return comReserva(
+    () => api.buscarObraPorId(id),
+    async () => OBRAS.find((o) => Number(o.id) === Number(id)) || null,
+  );
+}
+
+export function cadastrarObraManual(dados) {
+  return comReserva(
+    () => api.cadastrarObraManual(dados),
+    async () => ({ ...dados, id: `manual-${Date.now()}`, ano: dados.anoLancamento, cor: '#2e4a3b' }),
+  );
+}
+
+/* ---------- contas ---------- */
+
+async function hashSenha(senha) {
+  const bytes = new TextEncoder().encode(senha);
+  const resumo = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(resumo), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function lerContasLocais() {
+  try {
+    return JSON.parse(localStorage.getItem(CHAVE_CONTAS)) || [];
+  } catch {
+    return [];
+  }
+}
+
+function erroCredenciais() {
+  const erro = new Error('E-mail ou senha incorretos.');
+  erro.status = 401;
+  return erro;
+}
+
+export function entrar(email, senha) {
+  return comReserva(
+    () => api.login({ email, senha }),
+    async () => {
+      const emailNormal = email.trim().toLowerCase();
+      if (emailNormal === CONTA_DEMO.email && senha === CONTA_DEMO.senha) {
+        const demo = USUARIOS[0];
+        return { id: demo.id, nome: demo.nome, email: demo.email, bio: demo.bio, origem: 'exemplo' };
+      }
+      const conta = lerContasLocais().find((c) => c.email === emailNormal);
+      if (!conta || conta.senhaHash !== (await hashSenha(senha))) throw erroCredenciais();
+      return { id: conta.id, nome: conta.nome, email: conta.email, origem: 'local' };
+    },
+  );
+}
+
+export function cadastrar({ nome, email, senha, aceitarTermos }) {
+  return comReserva(
+    () => api.cadastrarUsuario({ nome, email, senha, aceitarTermos }),
+    async () => {
+      const emailNormal = email.trim().toLowerCase();
+      const contas = lerContasLocais();
+      if (emailNormal === CONTA_DEMO.email || contas.some((c) => c.email === emailNormal)) {
+        const erro = new Error('Este e-mail já tem conta.');
+        erro.status = 409;
+        throw erro;
+      }
+      const conta = { id: Date.now(), nome, email: emailNormal, senhaHash: await hashSenha(senha) };
+      contas.push(conta);
+      localStorage.setItem(CHAVE_CONTAS, JSON.stringify(contas));
+      return { id: conta.id, nome, email: emailNormal, origem: 'local' };
+    },
+  );
+}
+
+/* ---------- perfis (D1) e configurações (D6) ---------- */
+
+const CHAVE_PERFIS = 'riffreview_perfis_locais';
+
+function lerPerfisLocais() {
+  try {
+    return JSON.parse(localStorage.getItem(CHAVE_PERFIS)) || {};
+  } catch {
+    return {};
+  }
+}
+
+/** Favoritos de exemplo da conta de demonstração (ids de data/exemplo.js). */
+const FAVORITOS_DEMO = { artistasFavoritos: '109,101,105,111,106', albunsFavoritos: '209,201', musicasFavoritas: '203,207' };
+
+/** Perfil quando o servidor está desligado: conta de demonstração ou contas criadas neste navegador. */
+function perfilLocal(id) {
+  const salvos = lerPerfisLocais();
+  const demo = USUARIOS.find((u) => Number(u.id) === Number(id));
+  if (demo) return { ...demo, ...(Number(id) === 1 ? FAVORITOS_DEMO : {}), origem: 'exemplo', ...salvos[`exemplo:${id}`] };
+  const conta = lerContasLocais().find((c) => Number(c.id) === Number(id));
+  if (!conta) return null;
+  const { senhaHash: _senha, ...publico } = conta;
+  return { ...publico, origem: 'local', ...salvos[`local:${id}`] };
+}
+
+export function buscarPerfil(id) {
+  return comReserva(
+    () => api.buscarUsuarioPorId(id),
+    async () => {
+      const perfil = perfilLocal(id);
+      if (!perfil) {
+        const erro = new Error('Perfil não encontrado.');
+        erro.status = 404;
+        throw erro;
+      }
+      return perfil;
+    },
+  );
+}
+
+export function listarAvaliacoesDoAutor(autorId) {
+  return comReserva(
+    async () => normalizarLista(await api.listarAvaliacoesPorAutor(autorId)),
+    async () => avaliacoesDeExemplo().filter((a) => Number(a.autorId) === Number(autorId)),
+  );
+}
+
+/**
+ * Salva os dados do perfil. Campos: nome (do cadastro), nomeExibicao (público), bio
+ * e os favoritos, guardados como listas de ids ("12,15,7") nas colunas que já existiam.
+ */
+export function atualizarPerfil(usuario, campos) {
+  return comReserva(
+    async () => {
+      const atual = await api.buscarUsuarioPorId(usuario.id);
+      return api.atualizarUsuario({ ...atual, ...campos, id: usuario.id });
+    },
+    async () => {
+      const salvos = lerPerfisLocais();
+      const chave = `${usuario.origem || 'local'}:${usuario.id}`;
+      salvos[chave] = { ...salvos[chave], ...campos };
+      localStorage.setItem(CHAVE_PERFIS, JSON.stringify(salvos));
+      return perfilLocal(usuario.id) || { ...usuario, ...campos };
+    },
+  );
+}
+
+/**
+ * Pessoas que já têm conta, para sugerir quem seguir.
+ * Com o servidor ligado vem da tabela usuarios; sem ele, só as contas criadas neste
+ * navegador e a conta de demonstração (os outros nomes de exemplo não são contas).
+ */
+export function listarUsuariosCadastrados() {
+  return comReserva(
+    () => api.listarUsuarios(),
+    async () => [perfilLocal(USUARIOS[0].id), ...lerContasLocais().map((c) => perfilLocal(c.id))].filter(Boolean),
+  );
+}
+
+/* ---------- favoritos: busca e montagem ---------- */
+
+/** tipo: 'ARTISTA', 'ALBUM' ou 'MUSICA'. */
+export function buscarParaFavoritos(termo, tipo) {
+  const t = termo.trim().toLowerCase();
+  return comReserva(
+    async () =>
+      ((await api.buscarDeezer(termo, tipo)) || []).map((item) => ({
+        ...item,
+        capaUrl: item.capaUrl || item.artistaFotoUrl || null,
+        ano: item.anoLancamento,
+        subtitulo: tipo === 'ARTISTA' ? item.genero || 'Artista' : undefined,
+      })),
+    async () => {
+      if (tipo === 'ARTISTA') {
+        return ARTISTAS.filter((a) => a.nome.toLowerCase().includes(t)).map(itemDeArtista);
+      }
+      return OBRAS.filter((o) => o.tipo === tipo && (o.titulo.toLowerCase().includes(t) || o.artistaNome.toLowerCase().includes(t)));
+    },
+  );
+}
+
+const itemDeArtista = (a) => ({ id: a.id, titulo: a.nome, capaUrl: a.fotoUrl || null, cor: a.cor, subtitulo: a.genero, tipo: 'ARTISTA' });
+
+/** Garante que o item escolhido existe no banco (importa do Deezer se precisar) e devolve o id. */
+export function guardarFavorito(item) {
+  if (item.id) return Promise.resolve(item);
+  return comReserva(
+    async () => {
+      if (item.tipo === 'ARTISTA') {
+        const a = await api.importarArtistaDeezer(item);
+        return itemDeArtista(a);
+      }
+      return api.importarObraDeezer(item);
+    },
+    async () => item,
+  );
+}
+
+/** "12,15" → ids; texto antigo ("Gil, Milton") → nomes soltos, mostrados sem imagem. */
+export function lerListaFavoritos(valor) {
+  const partes = (valor || '').split(',').map((p) => p.trim()).filter(Boolean);
+  const ids = partes.filter((p) => /^\d+$/.test(p)).map(Number);
+  const nomes = partes.filter((p) => !/^\d+$/.test(p));
+  return { ids, nomes };
+}
+
+/** Transforma a lista de ids salva no perfil nos itens com nome e capa, para mostrar. */
+export async function carregarFavoritos(valor, tipo) {
+  const { ids, nomes } = lerListaFavoritos(valor);
+  const soltos = nomes.map((nome) => ({ id: null, titulo: nome, tipo }));
+  const itens = await Promise.all(
+    ids.map((id) =>
+      comReserva(
+        async () => {
+          if (tipo === 'ARTISTA') return itemDeArtista((await api.buscarArtistaDetalhe(id)).artista);
+          return api.buscarObraPorId(id);
+        },
+        async () => (tipo === 'ARTISTA' ? itemDeArtista(ARTISTAS.find((a) => a.id === id) || {}) : OBRAS.find((o) => o.id === id)),
+      ).catch(() => null),
+    ),
+  );
+  return [...itens.filter((i) => i && i.titulo), ...soltos];
+}

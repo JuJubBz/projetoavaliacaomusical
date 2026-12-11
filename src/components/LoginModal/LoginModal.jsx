@@ -1,180 +1,108 @@
-import { useState } from 'react';
+import { X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import './LoginModal.css';
+import { CampoSenha } from '../../pages/Auth/CampoSenha';
+import { DicaDemo } from '../../pages/Auth/LoginPage';
+import auth from '../../pages/Auth/Auth.module.css';
+import { Logo } from '../Logo/Logo';
+import styles from './LoginModal.module.css';
 
 /**
- * Modal de autenticacao real (RF01, RF04, RF34, RNF07, RNF08).
- * Suporta login por e-mail + senha e cadastro com validacao de senha forte e aceite LGPD.
+ * A6 · Popup de login. Abre quando o visitante tenta fazer algo que exige conta.
+ * O título muda conforme a ação: "Entre para seguir Pitty", "Entre para avaliar"...
+ * Depois de entrar, a ação pendente é concluída pelo AuthContext.
  */
-export function LoginModal() {
-  const { modalLoginAberto, fecharLogin, entrar, cadastrar } = useAuth();
-  const [aba, setAba] = useState('entrar');
-  const [nome, setNome] = useState('');
+export function LoginModal({ onCriarConta }) {
+  const { modalLoginAberto, fecharLogin, entrar, motivoLogin } = useAuth();
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
-  const [bio, setBio] = useState('');
-  const [aceitarTermos, setAceitarTermos] = useState(false);
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
 
-  if (!modalLoginAberto) return null;
+  useEffect(() => {
+    if (!modalLoginAberto) return undefined;
+    const esc = (e) => e.key === 'Escape' && fecharLogin();
+    document.addEventListener('keydown', esc);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', esc);
+      document.body.style.overflow = '';
+    };
+  }, [modalLoginAberto, fecharLogin]);
 
-  const trocarAba = (novaAba) => {
-    setAba(novaAba);
-    setErro('');
-  };
+  if (!modalLoginAberto) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setErro('');
+    if (!email.trim() || !senha) {
+      setErro('Preencha o e-mail e a senha.');
+      return;
+    }
     setEnviando(true);
-
+    setErro('');
     try {
-      if (aba === 'entrar') {
-        await entrar(email, senha);
-      } else {
-        if (!aceitarTermos) {
-          setErro('Aceite os Termos de Uso e a Política de Privacidade (LGPD) para continuar.');
-          setEnviando(false);
-          return;
-        }
-        await cadastrar({
-          nome,
-          email,
-          senha,
-          aceitarTermos,
-          bio,
-        });
-      }
+      await entrar(email.trim(), senha);
+      setEmail('');
       setSenha('');
     } catch (err) {
-      setErro(err.message || 'Não foi possível concluir a autenticação.');
+      setErro(err.status === 401 || err.status === 400 ? 'E-mail ou senha incorretos.' : err.message);
     } finally {
       setEnviando(false);
     }
   };
 
+  const titulo = motivoLogin ? `Entre para ${motivoLogin}` : 'Entre no RiffReview';
+
   return (
-    <div className="rr-modal-backdrop" onClick={fecharLogin} role="dialog" aria-modal="true">
-      <div className="rr-login-modal" onClick={(e) => e.stopPropagation()}>
-        <button
-          type="button"
-          className="rr-modal-close"
-          onClick={fecharLogin}
-          aria-label="Fechar janela de login"
-        >
-          ✕
+    <div className={styles.fundo} onMouseDown={(e) => e.target === e.currentTarget && fecharLogin()}>
+      <div className={styles.janela} role="dialog" aria-modal="true" aria-labelledby="login-modal-titulo">
+        <button type="button" className={styles.fechar} onClick={fecharLogin} aria-label="Fechar">
+          <X size={20} />
         </button>
 
-        <div className="rr-login-header">
-          <h2>{aba === 'entrar' ? 'Entrar no RiffReview' : 'Criar sua conta'}</h2>
-          <p>
-            {aba === 'entrar'
-              ? 'Acesse sua conta para publicar avaliações, votar e montar seu perfil.'
-              : 'Cadastre-se gratuitamente para avaliar álbuns, músicas e artistas.'}
-          </p>
-        </div>
+        <Logo pequeno />
+        <h2 id="login-modal-titulo" className={styles.titulo}>
+          {titulo}
+        </h2>
+        <p className={styles.subtitulo}>Leva menos de um minuto e você não perde o que estava fazendo.</p>
 
-        <div className="rr-login-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={aba === 'entrar'}
-            className={`rr-login-tab ${aba === 'entrar' ? 'active' : ''}`}
-            onClick={() => trocarAba('entrar')}
-          >
-            Entrar
+        <form className={auth.form} onSubmit={handleSubmit} noValidate>
+          {erro && (
+            <div className={auth.alerta} role="alert">
+              {erro}
+            </div>
+          )}
+          <div className={auth.campo}>
+            <label htmlFor="modal-email">E-mail</label>
+            <input
+              id="modal-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              autoFocus
+            />
+          </div>
+          <CampoSenha id="modal-senha" valor={senha} onChange={setSenha} />
+          <button type="submit" className={`btn btn-primary ${auth.botaoLargo}`} disabled={enviando}>
+            {enviando ? 'Entrando...' : 'Entrar'}
           </button>
+        </form>
+
+        <p className={auth.rodape}>
+          Ainda não tem conta?{' '}
           <button
             type="button"
-            role="tab"
-            aria-selected={aba === 'cadastrar'}
-            className={`rr-login-tab ${aba === 'cadastrar' ? 'active' : ''}`}
-            onClick={() => trocarAba('cadastrar')}
+            className={auth.linkVerde}
+            onClick={() => {
+              fecharLogin();
+              onCriarConta?.();
+            }}
           >
             Criar conta
           </button>
-        </div>
-
-        <form className="rr-login-form" onSubmit={handleSubmit}>
-          {aba === 'cadastrar' && (
-            <label className="rr-field">
-              <span>Nome</span>
-              <input
-                type="text"
-                required
-                minLength={2}
-                placeholder="Ex.: Paulo Everton"
-                value={nome}
-                onChange={(e) => setNome(e.target.value)}
-              />
-            </label>
-          )}
-
-          <label className="rr-field">
-            <span>E-mail</span>
-            <input
-              type="email"
-              required
-              placeholder="voce@exemplo.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </label>
-
-          <label className="rr-field">
-            <span>Senha</span>
-            <input
-              type="password"
-              required
-              minLength={8}
-              placeholder="••••••••"
-              value={senha}
-              onChange={(e) => setSenha(e.target.value)}
-            />
-            {aba === 'cadastrar' && (
-              <span className="rr-field-hint">
-                Mínimo de 8 caracteres, incluindo pelo menos 1 letra e 1 número.
-              </span>
-            )}
-          </label>
-
-          {aba === 'cadastrar' && (
-            <>
-              <label className="rr-field">
-                <span>Resumo do seu gosto musical (opcional)</span>
-                <input
-                  type="text"
-                  placeholder="Ex.: Rock alternativo, MPB, Eletrônica..."
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                />
-              </label>
-
-              <label className="rr-lgpd-check">
-                <input
-                  type="checkbox"
-                  checked={aceitarTermos}
-                  onChange={(e) => setAceitarTermos(e.target.checked)}
-                />
-                <span>
-                  Li e aceito os <strong>Termos de Uso</strong> e a{' '}
-                  <strong>Política de Privacidade (LGPD)</strong> do RiffReview.
-                </span>
-              </label>
-            </>
-          )}
-
-          {erro && <p className="rr-login-error">{erro}</p>}
-
-          <button type="submit" className="btn btn-primary rr-login-submit" disabled={enviando}>
-            {enviando
-              ? 'Aguarde...'
-              : aba === 'entrar'
-                ? 'Entrar'
-                : 'Criar conta e continuar'}
-          </button>
-        </form>
+        </p>
+        <DicaDemo />
       </div>
     </div>
   );

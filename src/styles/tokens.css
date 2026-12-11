@@ -1,30 +1,93 @@
 /*
- * Design Tokens do RiffReview
- * Identidade visual definida no README:
- * - Verde #15803D como destaque (botões, estrelas, item ativo)
- * - Branco nas superfícies e nos cards
- * - Preto #111111 nos textos
+ * Design tokens do RiffReview, iguais às variáveis do Figma (página 01 · Componentes).
+ * Verde #15803D para destaque, branco nas superfícies e #111111 nos textos.
  */
 :root {
-  --color-primary: #15803d;
-  --color-primary-hover: #166534;
-  --color-primary-soft: #dcfce7;
+  /* Cores do Figma */
+  --verde-600: #15803d;
+  --verde-700: #166534;
+  --verde-900: #14532d;
+  --verde-100: #dcfce7;
+  --verde-texto: #14532d;
+  --neutro-preto: #111111;
+  --neutro-texto-2: #555555;
+  --neutro-branco: #ffffff;
+  --neutro-fundo: #f5f5f3;
+  --neutro-borda: #e4e4e4;
+  --erro: #b91c1c;
+  --erro-fundo: #fef2f2;
+  --aviso-fundo: #fef9c3;
+  --aviso-texto: #713f12;
+  --verde-link: #15803d;
+  --texto-sobre-cor: #ffffff;
 
-  --color-bg: #f8fafc;
-  --color-surface: #ffffff;
-  --color-border: #e2e8f0;
+  /* Cores que não vêm do Figma, mas precisam mudar no modo escuro */
+  --fundo-destaque: #ebebe8;
+  --esqueleto-1: #ececea;
+  --esqueleto-2: #f5f5f3;
+  --selo-disco: #e8e6e1;
+  --toast-fundo: #111111;
+  --toast-texto: #ffffff;
+  --toast-ok: #4ade80;
+  --toast-erro: #f87171;
+  --sombra-cor: rgba(17, 17, 17, 0.1);
+  --fundo-modal: rgba(17, 17, 17, 0.5);
 
-  --color-text: #111111;
-  --color-text-muted: #52525b;
+  /* Fontes: Space Grotesk nos títulos e na marca, Inter no resto */
+  --fonte-titulo: 'Space Grotesk', system-ui, sans-serif;
+  --fonte-texto: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Nomes antigos, mantidos para as telas que ainda não foram refeitas */
+  --color-primary: var(--verde-600);
+  --color-primary-hover: var(--verde-700);
+  --color-primary-soft: var(--verde-100);
+  --color-bg: var(--neutro-fundo);
+  --color-surface: var(--neutro-branco);
+  --color-border: var(--neutro-borda);
+  --color-text: var(--neutro-preto);
+  --color-text-muted: var(--neutro-texto-2);
 
   --radius-sm: 8px;
   --radius-md: 14px;
   --radius-lg: 20px;
-  --radius-full: 9999px;
+  --radius-full: 999px;
 
-  --shadow-card: 0 2px 10px rgba(17, 17, 17, 0.06);
-  --shadow-modal: 0 18px 48px rgba(17, 17, 17, 0.22);
+  --shadow-card: 0 1px 2px rgba(17, 17, 17, 0.04);
+  --shadow-hover: 0 8px 24px var(--sombra-cor);
+  --shadow-modal: 0 24px 64px rgba(17, 17, 17, 0.24);
 
   --header-height: 64px;
-  --bottom-nav-height: 64px;
+  --header-mobile-height: 56px;
+  --bottom-nav-height: 68px;
+}
+
+/*
+ * Modo escuro (Figma: frames "· ESCURO"). Ativado pelo atributo data-tema="escuro" no <html>,
+ * que o TemaContext coloca conforme a escolha em Configurações > Aparência.
+ */
+:root[data-tema='escuro'] {
+  color-scheme: dark;
+  --verde-100: #163a24;
+  --verde-texto: #86efac;
+  --verde-link: #4ade80;
+  --neutro-preto: #f2f2f0;
+  --neutro-texto-2: #a8a8a3;
+  --neutro-branco: #1b1b1a;
+  --neutro-fundo: #0f0f0f;
+  --neutro-borda: #2f2f2d;
+  --erro: #f87171;
+  --erro-fundo: #3b1515;
+  --aviso-fundo: #3a3210;
+  --aviso-texto: #fde68a;
+
+  --fundo-destaque: #141413;
+  --esqueleto-1: #232322;
+  --esqueleto-2: #2c2c2a;
+  --selo-disco: #e8e6e1;
+  --toast-fundo: #f2f2f0;
+  --toast-texto: #111111;
+  --toast-ok: #15803d;
+  --toast-erro: #b91c1c;
+  --sombra-cor: rgba(0, 0, 0, 0.5);
+  --fundo-modal: rgba(0, 0, 0, 0.7);
 }

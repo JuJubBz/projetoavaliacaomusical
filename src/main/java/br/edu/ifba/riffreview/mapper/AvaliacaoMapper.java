@@ -20,7 +20,7 @@ public class AvaliacaoMapper {
                 avaliacao.getCurtidas(),
                 avaliacao.getCriadoEm(),
                 avaliacao.getAutor().getId(),
-                avaliacao.getAutor().getNome(),
+                avaliacao.getAutor().getNomePublico(),
                 avaliacao.getObra().getId(),
                 avaliacao.getObra().getTitulo(),
                 avaliacao.getObra().getTipo(),

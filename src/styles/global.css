@@ -1,6 +1,6 @@
 /*
- * Estilos Globais — Abordagem Mobile First
- * As regras base atendem telas pequenas (celular) e evoluem via @media (min-width: ...).
+ * Estilos globais (Mobile First): as regras base valem para o celular
+ * e mudam a partir de 768px com @media (min-width: ...).
  */
 *,
 *::before,
@@ -12,9 +12,10 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background-color: var(--color-bg);
-  color: var(--color-text);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--neutro-fundo);
+  color: var(--neutro-preto);
+  font-family: var(--fonte-texto);
+  font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -36,88 +37,227 @@ button {
   cursor: pointer;
 }
 
+button:disabled {
+  cursor: not-allowed;
+}
+
 a {
   color: inherit;
   text-decoration: none;
 }
 
-/* Container principal com espaço para o header no topo e bottom-nav no celular */
+h1,
+h2,
+h3 {
+  font-family: var(--fonte-titulo);
+  letter-spacing: -0.01em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--verde-600);
+  outline-offset: 2px;
+}
+
+/* Conteúdo das páginas: espaço para o cabeçalho e, no celular, para a barra inferior */
 .app-main {
   width: 100%;
   max-width: 1440px;
   margin: 0 auto;
-  padding: 16px 12px calc(var(--bottom-nav-height) + 24px);
+  padding: 16px 16px calc(var(--bottom-nav-height) + 24px);
 }
 
-/* Botões reutilizáveis */
+.app-main--sem-barra {
+  padding-bottom: 24px;
+}
+
+/* Texto só para leitores de tela */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Botões reutilizáveis (também usados pelas telas antigas) */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 10px 16px;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 18px;
   border-radius: var(--radius-full);
   border: 1px solid transparent;
   font-weight: 600;
-  font-size: 0.9rem;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .btn-primary {
-  background-color: var(--color-primary);
-  color: #ffffff;
+  background-color: var(--verde-600);
+  color: var(--texto-sobre-cor);
 }
 
-.btn-primary:hover {
-  background-color: var(--color-primary-hover);
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--verde-700);
+}
+
+.btn-primary:disabled {
+  opacity: 0.5;
 }
 
 .btn-outline {
-  background-color: var(--color-surface);
-  border-color: var(--color-border);
-  color: var(--color-text);
+  background-color: var(--neutro-branco);
+  border-color: var(--neutro-borda);
+  color: var(--neutro-preto);
 }
 
-.btn-outline:hover {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
+.btn-outline:hover:not(:disabled) {
+  border-color: var(--neutro-preto);
 }
 
-/* Utilitário para estrelas de avaliação */
+.btn-texto {
+  background: none;
+  color: var(--verde-link);
+  padding: 0 8px;
+}
+
 .stars {
-  color: var(--color-primary);
+  color: var(--verde-link);
   letter-spacing: 1px;
   font-size: 0.95rem;
 }
 
 .page-title {
   margin: 0 0 8px;
-  font-size: 1.35rem;
+  font-size: 1.5rem;
   font-weight: 700;
 }
 
 .page-subtitle {
   margin: 0 0 16px;
-  color: var(--color-text-muted);
+  color: var(--neutro-texto-2);
   font-size: 0.95rem;
 }
 
 .empty-state {
-  background: var(--color-surface);
-  border: 1px dashed var(--color-border);
+  background: var(--neutro-branco);
+  border: 1px dashed var(--neutro-borda);
   border-radius: var(--radius-md);
   padding: 32px 16px;
   text-align: center;
-  color: var(--color-text-muted);
+  color: var(--neutro-texto-2);
 }
 
-/* Breakpoint Desktop: remove espaço da bottom-nav (que fica oculta no desktop) */
 @media (min-width: 768px) {
   .app-main {
-    padding: 24px 24px 48px;
+    padding: 32px 48px 48px;
   }
 
   .page-title {
-    font-size: 1.6rem;
+    font-size: 2rem;
   }
+}
+
+/* ---------------------------------------------------------------
+ * Classes das telas antigas (Explorar, Busca, Perfil, Artista, Obra).
+ * Vieram dos arquivos de CSS dos componentes refeitos e ficam aqui
+ * até essas telas passarem para o layout novo.
+ * --------------------------------------------------------------- */
+.rr-pill {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.rr-link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-primary);
+  text-align: left;
+  font-size: 0.92rem;
+}
+
+.rr-link-btn:hover {
+  text-decoration: underline;
+}
+
+.btn-danger-outline {
+  background-color: var(--color-surface);
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.btn-danger-outline:hover {
+  background-color: #fee2e2;
+  border-color: #b91c1c;
+}
+
+.btn-danger {
+  background-color: #b91c1c;
+  color: #ffffff;
+}
+
+.btn-danger:hover {
+  background-color: #991b1b;
+}
+
+.rr-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.rr-field input,
+.rr-field textarea,
+.rr-field select {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.94rem;
+}
+
+.rr-login-error {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.rr-btn-sm {
+  padding: 8px 14px;
+  font-size: 0.85rem;
+}
+
+.rr-status-error {
+  color: #991b1b;
+  background: #fee2e2;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+}
+
+/* Campos seguem o tema (claro ou escuro) */
+input,
+textarea,
+select {
+  background-color: var(--neutro-branco);
+  color: var(--neutro-preto);
 }

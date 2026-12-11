@@ -1,0 +1,13 @@
+.estrelas {
+  display: inline-flex;
+  gap: 1px;
+  color: var(--verde-link);
+}
+
+.cheia {
+  fill: currentColor;
+}
+
+.vazia {
+  fill: none;
+}

@@ -1,417 +1,300 @@
-import { useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  MoreHorizontal,
+  Share,
+  ThumbsDown,
+  ThumbsUp,
+  X,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { api } from '../../services/api';
-import './CardModal.css';
+import { useSocial } from '../../context/SocialContext';
+import { useUi } from '../../context/UiContext';
+import * as dados from '../../services/dados';
+import { dataCompleta, tempoRelativo } from '../../utils/formatar';
+import { Avatar } from '../Avatar/Avatar';
+import { BotaoSeguir } from '../BotaoSeguir/BotaoSeguir';
+import { Capa } from '../Capa/Capa';
+import { Estrelas } from '../Estrelas/Estrelas';
+import { MasonryGrid } from '../MasonryGrid/MasonryGrid';
+import { ReviewCard } from '../ReviewCard/ReviewCard';
+import { TagAmigo } from '../TagAmigo/TagAmigo';
+import { Comentarios } from './Comentarios';
+import { Player } from './Player';
+import styles from './CardModal.module.css';
 
 /**
- * Tela/Modal "Card aberto":
- * - Exibe texto completo, nota, autor, botões de voto/curtida e link para a página da obra (RF30).
- * - Toca um trecho de 30s da música avaliada via preview do Deezer (RF15).
- * - Permite compartilhar o link direto do card (RF31).
- * - Se o usuário logado for o autor da avaliação, permite editar nota/texto (RF17)
- *   e excluir com confirmação (RF18).
+ * C1 · Card aberto. Popup de até 1100 px no computador e tela inteira no celular.
+ * Esquerda: capa e player do trecho. Direita: obra, autor, nota, texto, votos,
+ * "Avaliar esta obra também" e comentários. Embaixo: mais avaliações da mesma obra.
+ * Setas (e ← →) passam para o card anterior/próximo da grade de onde a pessoa veio.
  */
 export function CardModal({
   avaliacao,
-  modoEdicaoInicial = false,
+  focarComentarios = false,
+  anterior,
+  proxima,
+  onNavegarCard,
   onFechar,
-  onCurtir,
-  onAvaliacaoAtualizada,
-  onAvaliacaoExcluida,
   onIrParaAutor,
   onIrParaArtista,
   onIrParaObra,
   onAvaliarTambem,
-  onSelecionarOutroCard,
+  onEditar,
+  onExcluida,
 }) {
   const { usuario, exigirLogin } = useAuth();
+  const { votoDe, votar, contagens, ehAmigo } = useSocial();
+  const { avisar, confirmar } = useUi();
   const [relacionadas, setRelacionadas] = useState([]);
-  const [erroAudio, setErroAudio] = useState(false);
+  const [menuDono, setMenuDono] = useState(false);
+  const janela = useRef(null);
+  const secaoComentarios = useRef(null);
 
-  // RF31 - Compartilhar link
-  const [copiado, setCopiado] = useState(false);
-
-  // RF17 - Editar avaliação própria
-  const [editando, setEditando] = useState(false);
-  const [notaEdit, setNotaEdit] = useState(5);
-  const [textoEdit, setTextoEdit] = useState('');
-  const [salvandoEdicao, setSalvandoEdicao] = useState(false);
-  const [erroAcao, setErroAcao] = useState('');
-
-  // RF18 - Excluir avaliação própria
-  const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
-  const [excluindo, setExcluindo] = useState(false);
-
-  const ehAutor =
-    Boolean(usuario && avaliacao) && Number(usuario.id) === Number(avaliacao.autorId);
-
+  // Fecha com Esc, setas trocam de card e a página de trás não rola
   useEffect(() => {
-    if (!avaliacao) return;
+    if (!avaliacao) return undefined;
+    const teclas = (e) => {
+      const digitando = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+      if (e.key === 'Escape') onFechar();
+      if (digitando) return;
+      if (e.key === 'ArrowLeft' && anterior) onNavegarCard(anterior);
+      if (e.key === 'ArrowRight' && proxima) onNavegarCard(proxima);
+    };
+    document.addEventListener('keydown', teclas);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', teclas);
+      document.body.style.overflow = '';
+    };
+  }, [avaliacao, anterior, proxima, onFechar, onNavegarCard]);
+
+  // Ao trocar de card: volta ao topo (ou desce até os comentários) e busca as outras avaliações da obra
+  useEffect(() => {
+    if (!avaliacao) return undefined;
+    setMenuDono(false);
+    if (focarComentarios) {
+      setTimeout(() => secaoComentarios.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    } else if (janela.current) {
+      janela.current.scrollTop = 0;
+    }
+
     let ativo = true;
-    setErroAudio(false);
-    setCopiado(false);
-    setConfirmandoExclusao(false);
-    setErroAcao('');
-    setNotaEdit(avaliacao.nota);
-    setTextoEdit(avaliacao.texto);
-    setEditando(Boolean(modoEdicaoInicial && ehAutor));
-
-    api
-      .listarAvaliacoesPorObra(avaliacao.obraId)
-      .then((lista) => {
-        if (ativo) {
-          setRelacionadas(lista.filter((item) => item.id !== avaliacao.id));
-        }
-      })
-      .catch(() => {
-        if (ativo) setRelacionadas([]);
-      });
-
+    dados
+      .listarAvaliacoesDaObra(avaliacao.obraId)
+      .then((lista) => ativo && setRelacionadas(lista.filter((a) => a.id !== avaliacao.id).slice(0, 8)))
+      .catch(() => ativo && setRelacionadas([]));
     return () => {
       ativo = false;
     };
-  }, [avaliacao, modoEdicaoInicial, ehAutor]);
+  }, [avaliacao, focarComentarios]);
 
   if (!avaliacao) return null;
 
-  const renderEstrelas = (nota) => '★'.repeat(nota) + '☆'.repeat(5 - nota);
+  const voto = votoDe(avaliacao);
+  const numeros = contagens(avaliacao);
+  const ehDono = usuario && Number(usuario.id) === Number(avaliacao.autorId);
+  const amigo = ehAmigo(avaliacao.autorId);
 
-  const handleCurtir = () => {
-    exigirLogin(() => onCurtir(avaliacao.id));
-  };
+  const votarEm = (grupo, valor) => exigirLogin(() => votar(avaliacao, grupo, valor), 'votar');
 
-  const handleAvaliarTambem = () => {
-    exigirLogin(() => {
-      onFechar();
-      onAvaliarTambem(avaliacao.obraId);
-    });
-  };
-
-  const handleCompartilhar = async () => {
-    const url = new URL(window.location.origin + window.location.pathname);
-    url.searchParams.set('card', String(avaliacao.id));
-    const link = url.toString();
-
+  const compartilhar = async () => {
+    const link = `${window.location.origin}${window.location.pathname}?card=${avaliacao.id}`;
     try {
+      if (navigator.share && window.matchMedia('(max-width: 767px)').matches) {
+        await navigator.share({ title: `${avaliacao.obraTitulo} no RiffReview`, url: link });
+        return;
+      }
       await navigator.clipboard.writeText(link);
+      avisar('Link copiado');
     } catch {
-      const inputTemp = document.createElement('input');
-      inputTemp.value = link;
-      document.body.appendChild(inputTemp);
-      inputTemp.select();
-      document.execCommand('copy');
-      document.body.removeChild(inputTemp);
-    }
-
-    setCopiado(true);
-    setTimeout(() => setCopiado(false), 2500);
-  };
-
-  const handleSalvarEdicao = async (e) => {
-    e.preventDefault();
-    if (!usuario) return;
-    setErroAcao('');
-    setSalvandoEdicao(true);
-
-    try {
-      const atualizada = await api.atualizarAvaliacao(
-        {
-          id: avaliacao.id,
-          nota: Number(notaEdit),
-          texto: textoEdit,
-        },
-        usuario.id,
-      );
-      setEditando(false);
-      if (onAvaliacaoAtualizada) {
-        onAvaliacaoAtualizada(atualizada);
-      }
-    } catch (err) {
-      setErroAcao(err.message || 'Não foi possível atualizar a avaliação.');
-    } finally {
-      setSalvandoEdicao(false);
+      avisar('Não deu para copiar o link.', { tipo: 'erro' });
     }
   };
 
-  const handleConfirmarExclusao = async () => {
-    if (!usuario) return;
-    setErroAcao('');
-    setExcluindo(true);
-
+  const excluir = async () => {
+    setMenuDono(false);
+    const ok = await confirmar({
+      titulo: 'Excluir avaliação?',
+      texto: 'Ela some do seu perfil e do Início, junto com os comentários. Não dá para desfazer.',
+      textoAcao: 'Excluir',
+      perigo: true,
+    });
+    if (!ok) return;
     try {
-      await api.excluirAvaliacao(avaliacao.id, usuario.id);
-      if (onAvaliacaoExcluida) {
-        onAvaliacaoExcluida(avaliacao.id);
-      } else {
-        onFechar();
-      }
+      await dados.excluirAvaliacao(avaliacao, usuario);
+      avisar('Avaliação excluída');
+      onExcluida(avaliacao);
     } catch (err) {
-      setErroAcao(err.message || 'Não foi possível excluir a avaliação.');
-      setExcluindo(false);
+      avisar(err.message || 'Não deu para excluir agora.', { tipo: 'erro' });
     }
+  };
+
+  const botaoVoto = (grupo, valor, Icone, rotulo, quantidade, mostrarRotulo = true) => {
+    const ativo = voto[grupo] === valor;
+    return (
+      <button
+        type="button"
+        className={`${styles.voto} ${ativo ? styles.votoAtivo : ''}`}
+        onClick={() => votarEm(grupo, valor)}
+        aria-pressed={ativo}
+        aria-label={`${rotulo}, ${quantidade}`}
+        title={rotulo}
+      >
+        <Icone size={15} strokeWidth={2.2} aria-hidden="true" />
+        {mostrarRotulo && <span>{rotulo}</span>} {quantidade}
+      </button>
+    );
   };
 
   return (
-    <div className="rr-modal-backdrop" onClick={onFechar} role="dialog" aria-modal="true">
-      <div className="rr-card-modal" onClick={(e) => e.stopPropagation()}>
+    <div className={styles.fundo} onMouseDown={(e) => e.target === e.currentTarget && onFechar()}>
+      {anterior && (
         <button
           type="button"
-          className="rr-modal-close"
-          onClick={onFechar}
-          aria-label="Fechar card"
+          className={`${styles.seta} ${styles.setaEsquerda}`}
+          onClick={() => onNavegarCard(anterior)}
+          aria-label="Avaliação anterior"
         >
-          ✕
+          <ChevronLeft size={22} />
+        </button>
+      )}
+
+      <div
+        ref={janela}
+        className={styles.janela}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Avaliação de ${avaliacao.obraTitulo} por ${avaliacao.autorNome}`}
+      >
+        {/* Celular: barra com voltar */}
+        <div className={styles.topoCelular}>
+          <button type="button" className={styles.iconeBotao} onClick={onFechar} aria-label="Voltar">
+            <ArrowLeft size={22} />
+          </button>
+          <span>Avaliação</span>
+          <button type="button" className={styles.iconeBotao} onClick={compartilhar} aria-label="Compartilhar">
+            <Share size={20} />
+          </button>
+        </div>
+
+        <button type="button" className={styles.fechar} onClick={onFechar} aria-label="Fechar">
+          <X size={20} />
         </button>
 
-        <div className="rr-card-modal-grid">
-          {/* Coluna esquerda: Capa + Player do trecho Deezer */}
-          <div className="rr-card-modal-media">
-            <img
-              src={avaliacao.obraCapaUrl || 'https://picsum.photos/seed/music-placeholder/400/400'}
-              alt={`Capa de ${avaliacao.obraTitulo}`}
-              className="rr-card-modal-cover"
-            />
-
-            <div className="rr-audio-box">
-              <span className="rr-audio-label">Prévia de 30s • Deezer</span>
-              {avaliacao.obraTrechoAudioUrl && !erroAudio ? (
-                <audio
-                  key={avaliacao.obraTrechoAudioUrl}
-                  controls
-                  autoPlay
-                  src={avaliacao.obraTrechoAudioUrl}
-                  className="rr-audio-el"
-                  onError={() => setErroAudio(true)}
-                >
-                  Seu navegador não suporta áudio.
-                </audio>
-              ) : (
-                <div className="rr-audio-placeholder">
-                  <span className="rr-audio-note">
-                    {erroAudio
-                      ? 'Não foi possível carregar o preview desta faixa no momento.'
-                      : 'Trecho de áudio indisponível para esta obra.'}
-                  </span>
-                </div>
-              )}
-            </div>
+        <div className={styles.principal}>
+          <div className={styles.colunaCapa}>
+            <Capa url={avaliacao.obraCapaUrl} cor={avaliacao.obraCor} alt={`Capa de ${avaliacao.obraTitulo}`} className={styles.capa} />
+            <Player url={avaliacao.obraTrechoAudioUrl} faixa={avaliacao.obraFaixa || avaliacao.obraTitulo} />
           </div>
 
-          {/* Coluna direita: Detalhes completos e ações */}
-          <div className="rr-card-modal-content">
-            <div className="rr-card-modal-meta">
-              <span className="rr-pill">{avaliacao.obraTipo}</span>
-              <span className="rr-pill">{avaliacao.obraGenero}</span>
-            </div>
-
-            <button
-              type="button"
-              className="rr-card-modal-title-btn"
-              onClick={() => {
-                onFechar();
-                onIrParaObra(avaliacao.obraId);
-              }}
-              title="Ver detalhes, faixas e distribuição de notas desta obra"
-            >
-              <h2 className="rr-card-modal-title">{avaliacao.obraTitulo}</h2>
+          <div className={styles.colunaTexto}>
+            <span className={styles.tipo}>{avaliacao.obraTipo === 'MUSICA' ? 'MÚSICA' : avaliacao.obraTipo === 'ARTISTA' ? 'ARTISTA' : 'ÁLBUM'}</span>
+            <h2 className={styles.titulo}>
+              <button type="button" className={styles.semEstilo} onClick={() => onIrParaObra(avaliacao.obraId)}>
+                {avaliacao.obraTitulo}
+              </button>
+            </h2>
+            <button type="button" className={styles.artista} onClick={() => onIrParaArtista(avaliacao.artistaId)}>
+              {avaliacao.artistaNome}
             </button>
 
-            <div>
-              <button
-                type="button"
-                className="rr-link-btn"
-                onClick={() => {
-                  onFechar();
-                  onIrParaArtista(avaliacao.artistaId);
-                }}
-              >
-                Artista: <strong>{avaliacao.artistaNome}</strong>
+            <div className={styles.autor}>
+              <button type="button" className={styles.semEstilo} onClick={() => onIrParaAutor(avaliacao.autorId)}>
+                <Avatar nome={avaliacao.autorNome} foto={avaliacao.autorFoto} tamanho={36} />
               </button>
-              {' • '}
-              <button
-                type="button"
-                className="rr-link-btn"
-                onClick={() => {
-                  onFechar();
-                  onIrParaObra(avaliacao.obraId);
-                }}
-              >
-                Ver página da obra →
-              </button>
-            </div>
-
-            {/* Modo Edição (RF17) ou Exibição */}
-            {editando ? (
-              <form className="rr-edit-review-box" onSubmit={handleSalvarEdicao}>
-                <h3>Editar sua avaliação</h3>
-                <div className="rr-star-picker" role="radiogroup" aria-label="Nota em estrelas">
-                  {[1, 2, 3, 4, 5].map((valor) => (
-                    <button
-                      key={valor}
-                      type="button"
-                      className={`rr-star-btn ${valor <= notaEdit ? 'selected' : ''}`}
-                      onClick={() => setNotaEdit(valor)}
-                      aria-label={`${valor} estrelas`}
-                    >
-                      ★
-                    </button>
-                  ))}
-                  <span className="rr-star-label">{notaEdit} de 5</span>
-                </div>
-
-                <label className="rr-field">
-                  <span>Texto da avaliação</span>
-                  <textarea
-                    rows={4}
-                    required
-                    minLength={5}
-                    maxLength={1500}
-                    value={textoEdit}
-                    onChange={(e) => setTextoEdit(e.target.value)}
-                  />
-                </label>
-
-                {erroAcao && <p className="rr-login-error">{erroAcao}</p>}
-
-                <div className="rr-confirm-delete-actions">
-                  <button
-                    type="button"
-                    className="btn btn-outline rr-btn-sm"
-                    onClick={() => {
-                      setEditando(false);
-                      setErroAcao('');
-                    }}
-                    disabled={salvandoEdicao}
-                  >
-                    Cancelar
+              <div className={styles.autorInfo}>
+                <div className={styles.autorLinha}>
+                  <button type="button" className={styles.nomeLink} onClick={() => onIrParaAutor(avaliacao.autorId)}>
+                    {avaliacao.autorNome}
                   </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary rr-btn-sm"
-                    disabled={salvandoEdicao}
-                  >
-                    {salvandoEdicao ? 'Salvando...' : 'Salvar alterações'}
-                  </button>
+                  {amigo && <TagAmigo />}
                 </div>
-              </form>
-            ) : (
-              <>
-                <div className="stars rr-modal-stars">{renderEstrelas(avaliacao.nota)}</div>
-                <p className="rr-card-modal-text">{avaliacao.texto}</p>
-              </>
-            )}
-
-            <div className="rr-card-modal-author">
-              Avaliado por{' '}
-              <button
-                type="button"
-                className="rr-link-btn"
-                onClick={() => {
-                  onFechar();
-                  onIrParaAutor(avaliacao.autorId);
-                }}
-              >
-                <strong>{avaliacao.autorNome}</strong>
-              </button>
-            </div>
-
-            {/* Ações públicas: Curtir, Avaliar também, Compartilhar (RF31) */}
-            <div className="rr-card-modal-actions">
-              <button type="button" className="btn btn-outline" onClick={handleCurtir}>
-                ♥ Curtir / Votar ({avaliacao.curtidas})
-              </button>
-              <button type="button" className="btn btn-primary" onClick={handleAvaliarTambem}>
-                Avaliar também
-              </button>
-              <button type="button" className="btn btn-outline" onClick={handleCompartilhar}>
-                {copiado ? '✓ Link copiado!' : '🔗 Compartilhar'}
-              </button>
-            </div>
-
-            {/* Barra de gerenciamento do autor (RF17 / RF18) */}
-            {ehAutor && !editando && !confirmandoExclusao && (
-              <div className="rr-owner-bar">
-                <span className="rr-owner-bar-label">Sua avaliação</span>
-                <button
-                  type="button"
-                  className="btn btn-outline rr-btn-sm"
-                  onClick={() => {
-                    setNotaEdit(avaliacao.nota);
-                    setTextoEdit(avaliacao.texto);
-                    setEditando(true);
-                  }}
-                >
-                  ✏️ Editar
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-danger-outline rr-btn-sm"
-                  onClick={() => setConfirmandoExclusao(true)}
-                >
-                  🗑️ Excluir
-                </button>
+                <span className={styles.quando} title={dataCompleta(avaliacao.criadoEm)}>
+                  {tempoRelativo(avaliacao.criadoEm)}
+                  {avaliacao.editadaEm && ' · editada'}
+                </span>
               </div>
-            )}
+              {!ehDono && <BotaoSeguir pessoaId={avaliacao.autorId} nome={avaliacao.autorNome} compacto />}
+            </div>
 
-            {/* Confirmação de exclusão (RF18) */}
-            {ehAutor && confirmandoExclusao && (
-              <div className="rr-confirm-delete-box">
-                <p>
-                  Tem certeza que deseja excluir esta avaliação? Esta ação não pode ser desfeita.
-                </p>
-                {erroAcao && <p className="rr-login-error">{erroAcao}</p>}
-                <div className="rr-confirm-delete-actions">
+            <Estrelas nota={avaliacao.nota} tamanho={22} />
+            <p className={styles.texto}>{avaliacao.texto}</p>
+
+            <div className={styles.votos}>
+              {botaoVoto('util', 'util', ThumbsUp, 'Útil', numeros.util)}
+              {botaoVoto('util', 'naoUtil', ThumbsDown, 'Não útil', numeros.naoUtil, false)}
+              {botaoVoto('concordo', 'concordo', Check, 'Concordo', numeros.concordo)}
+              {botaoVoto('concordo', 'discordo', X, 'Discordo', numeros.discordo, false)}
+              <button type="button" className={styles.voto} onClick={compartilhar} aria-label="Compartilhar" title="Compartilhar">
+                <Share size={15} />
+              </button>
+              {ehDono && (
+                <div className={styles.menuEnvoltorio}>
                   <button
                     type="button"
-                    className="btn btn-outline rr-btn-sm"
-                    onClick={() => {
-                      setConfirmandoExclusao(false);
-                      setErroAcao('');
-                    }}
-                    disabled={excluindo}
+                    className={styles.voto}
+                    onClick={() => setMenuDono((v) => !v)}
+                    aria-haspopup="menu"
+                    aria-expanded={menuDono}
+                    aria-label="Mais opções"
                   >
-                    Cancelar
+                    <MoreHorizontal size={15} />
                   </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger rr-btn-sm"
-                    onClick={handleConfirmarExclusao}
-                    disabled={excluindo}
-                  >
-                    {excluindo ? 'Excluindo...' : 'Confirmar exclusão'}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Mais avaliações da mesma obra */}
-            <div className="rr-related-section">
-              <h3>Mais avaliações desta obra</h3>
-              {relacionadas.length === 0 ? (
-                <p className="rr-related-empty">
-                  Ainda não há outras avaliações para esta obra. Seja o próximo a avaliar!
-                </p>
-              ) : (
-                <ul className="rr-related-list">
-                  {relacionadas.map((item) => (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        className="rr-related-item"
-                        onClick={() => onSelecionarOutroCard(item)}
-                      >
-                        <span className="stars">{renderEstrelas(item.nota)}</span>
-                        <span className="rr-related-snippet">{item.texto}</span>
-                        <span className="rr-related-author">por {item.autorNome}</span>
+                  {menuDono && (
+                    <div className={styles.menu} role="menu">
+                      <button type="button" role="menuitem" onClick={() => onEditar(avaliacao)}>
+                        Editar avaliação
                       </button>
-                    </li>
-                  ))}
-                </ul>
+                      <button type="button" role="menuitem" className={styles.menuPerigo} onClick={excluir}>
+                        Excluir avaliação
+                      </button>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
+
+            {!ehDono && (
+              <button type="button" className={`btn btn-outline ${styles.avaliarTambem}`} onClick={() => onAvaliarTambem(avaliacao)}>
+                Avaliar esta obra também
+              </button>
+            )}
+
+            <Comentarios ref={secaoComentarios} avaliacao={avaliacao} onIrParaAutor={onIrParaAutor} />
           </div>
         </div>
+
+        {relacionadas.length > 0 && (
+          <div className={styles.mais}>
+            <div className={styles.maisTopo}>
+              <h3>Mais avaliações de {avaliacao.obraTitulo}</h3>
+              <button type="button" className={styles.linkVerde} onClick={() => onIrParaObra(avaliacao.obraId)}>
+                Ver todas
+              </button>
+            </div>
+            <MasonryGrid colunasMax={4}>
+              {relacionadas.map((a) => (
+                <ReviewCard key={a.id} avaliacao={a} onAbrir={(av, opcoes) => onNavegarCard(av, opcoes)} onIrParaAutor={onIrParaAutor} />
+              ))}
+            </MasonryGrid>
+          </div>
+        )}
       </div>
+
+      {proxima && (
+        <button
+          type="button"
+          className={`${styles.seta} ${styles.setaDireita}`}
+          onClick={() => onNavegarCard(proxima)}
+          aria-label="Próxima avaliação"
+        >
+          <ChevronRight size={22} />
+        </button>
+      )}
     </div>
   );
 }
