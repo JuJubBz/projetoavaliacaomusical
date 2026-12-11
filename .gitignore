@@ -25,5 +25,8 @@ target/
 *.sln
 *.sw?
 
+
 # Variaveis de ambiente (senhas locais)
+
+#9b2f721 (chore: atualiza configurações e documentação do projeto)
 .env

@@ -64,7 +64,7 @@ Ler e pesquisar é livre. Tudo que grava algo no banco pede login.
 
 ## Tecnologias
 
-- **Back-end:** Java 21, Spring Boot 4.2, Spring Web MVC, Spring Data JPA, Bean Validation, Lombok e banco H2 em memória (`br.edu.ifba.riffreview`).
+- **Back-end:** Java 25 (LTS), Spring Boot 4.2, Spring Web MVC, Spring Data JPA, Bean Validation, Lombok e banco H2 em memória (`br.edu.ifba.riffreview`).
 - **Front-end:** React 19, Vite, JavaScript (ES Modules), HTML5 e CSS3 puro com abordagem **Mobile First**.
 
 ## O que foi implementado
