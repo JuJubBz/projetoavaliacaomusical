@@ -125,6 +125,10 @@ public class UsuarioService implements UsuarioIService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado: " + dto.id()));
 
         existente.setNome(dto.nome().trim());
+        // null = o front antigo não mandou o campo; mantém o que já estava salvo
+        if (dto.nomeExibicao() != null) {
+            existente.setNomeExibicao(limparTexto(dto.nomeExibicao()));
+        }
         existente.setBio(limparTexto(dto.bio()));
         existente.setArtistasFavoritos(limparTexto(dto.artistasFavoritos()));
         existente.setAlbunsFavoritos(limparTexto(dto.albunsFavoritos()));

@@ -41,7 +41,7 @@ public class BuscaService implements BuscaIService {
         }
 
         List<UsuarioResponseDTO> usuarios = usuarioMapper.toResponseList(
-                usuarioRepository.findByNomeContainingIgnoreCase(q));
+                usuarioRepository.findByNomeContainingIgnoreCaseOrNomeExibicaoContainingIgnoreCase(q, q));
 
         List<ArtistaResponseDTO> artistas = artistaRepository
                 .findByNomeContainingIgnoreCaseOrGeneroContainingIgnoreCase(q, q)

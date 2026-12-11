@@ -20,7 +20,8 @@ public class UsuarioMapper {
                 u.getAlbunsFavoritos(),
                 u.getMusicasFavoritas(),
                 u.getTermosAceitosEm(),
-                u.getVersaoTermosAceitos()
+                u.getVersaoTermosAceitos(),
+                u.getNomeExibicao()
         );
     }
 
