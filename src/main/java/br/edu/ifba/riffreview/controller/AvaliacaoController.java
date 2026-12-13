@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -50,15 +51,17 @@ public class AvaliacaoController {
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<AvaliacaoResponseDTO> save(@Valid @RequestBody AvaliacaoRequestDTO dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(avaliacaoService.save(dto));
+    public ResponseEntity<AvaliacaoResponseDTO> save(
+            @Valid @RequestBody AvaliacaoRequestDTO dto,
+            @AuthenticationPrincipal Long usuarioLogadoId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(avaliacaoService.save(dto, usuarioLogadoId));
     }
 
     @PutMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<AvaliacaoResponseDTO> update(
             @Valid @RequestBody AvaliacaoUpdateRequestDTO dto,
-            @RequestParam(required = false) Long autorId) {
-        return ResponseEntity.ok(avaliacaoService.update(dto, autorId));
+            @AuthenticationPrincipal Long usuarioLogadoId) {
+        return ResponseEntity.ok(avaliacaoService.update(dto, usuarioLogadoId));
     }
 
     /** Incrementa o voto/curtida de um card. */
@@ -70,8 +73,8 @@ public class AvaliacaoController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(
             @PathVariable Long id,
-            @RequestParam(required = false) Long autorId) {
-        avaliacaoService.delete(id, autorId);
+            @AuthenticationPrincipal Long usuarioLogadoId) {
+        avaliacaoService.delete(id, usuarioLogadoId);
         return ResponseEntity.noContent().build();
     }
 }

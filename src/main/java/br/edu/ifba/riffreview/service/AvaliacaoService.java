@@ -8,7 +8,7 @@ import br.edu.ifba.riffreview.entity.Obra;
 import br.edu.ifba.riffreview.entity.TipoObra;
 import br.edu.ifba.riffreview.entity.Usuario;
 import br.edu.ifba.riffreview.exception.RecursoNaoEncontradoException;
-import br.edu.ifba.riffreview.exception.RegraNegocioException;
+import br.edu.ifba.riffreview.exception.AcessoNegadoException;
 import br.edu.ifba.riffreview.mapper.AvaliacaoMapper;
 import br.edu.ifba.riffreview.repository.AvaliacaoRepository;
 import br.edu.ifba.riffreview.repository.ObraRepository;
@@ -65,9 +65,9 @@ public class AvaliacaoService implements AvaliacaoIService {
 
     @Override
     @Transactional
-    public AvaliacaoResponseDTO save(AvaliacaoRequestDTO dto) {
-        Usuario autor = usuarioRepository.findById(dto.autorId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Autor não encontrado: " + dto.autorId()));
+    public AvaliacaoResponseDTO save(AvaliacaoRequestDTO dto, Long autorId) {
+        Usuario autor = usuarioRepository.findById(autorId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Autor não encontrado: " + autorId));
         Obra obra = obraRepository.findById(dto.obraId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Obra não encontrada: " + dto.obraId()));
 
@@ -108,9 +108,10 @@ public class AvaliacaoService implements AvaliacaoIService {
         avaliacaoRepository.delete(existente);
     }
 
+    /** O id do solicitante vem do token JWT, então não pode ser nulo nem ser de outra pessoa. */
     private void validarAutoria(Avaliacao avaliacao, Long autorIdSolicitante, String acao) {
-        if (autorIdSolicitante != null && !avaliacao.getAutor().getId().equals(autorIdSolicitante)) {
-            throw new RegraNegocioException("Você só pode " + acao + " avaliações publicadas por você.");
+        if (autorIdSolicitante == null || !avaliacao.getAutor().getId().equals(autorIdSolicitante)) {
+            throw new AcessoNegadoException("Você só pode " + acao + " avaliações publicadas por você.");
         }
     }
 

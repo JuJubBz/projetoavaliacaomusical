@@ -17,5 +17,5 @@ public interface UsuarioIService {
 
     UsuarioResponseDTO login(UsuarioLoginRequestDTO dto);
 
-    UsuarioResponseDTO update(UsuarioUpdateRequestDTO dto);
+    UsuarioResponseDTO update(UsuarioUpdateRequestDTO dto, Long usuarioLogadoId);
 }

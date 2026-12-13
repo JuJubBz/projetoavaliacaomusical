@@ -6,6 +6,7 @@ import br.edu.ifba.riffreview.dto.UsuarioResponseDTO;
 import br.edu.ifba.riffreview.dto.UsuarioUpdateRequestDTO;
 import br.edu.ifba.riffreview.entity.Usuario;
 import br.edu.ifba.riffreview.exception.RecursoNaoEncontradoException;
+import br.edu.ifba.riffreview.exception.AcessoNegadoException;
 import br.edu.ifba.riffreview.exception.RegraNegocioException;
 import br.edu.ifba.riffreview.mapper.UsuarioMapper;
 import br.edu.ifba.riffreview.repository.UsuarioRepository;
@@ -120,7 +121,11 @@ public class UsuarioService implements UsuarioIService {
 
     @Override
     @Transactional
-    public UsuarioResponseDTO update(UsuarioUpdateRequestDTO dto) {
+    public UsuarioResponseDTO update(UsuarioUpdateRequestDTO dto, Long usuarioLogadoId) {
+        // O id do corpo precisa ser o mesmo do token: ninguém edita o perfil de outra pessoa
+        if (usuarioLogadoId == null || !usuarioLogadoId.equals(dto.id())) {
+            throw new AcessoNegadoException("Você só pode editar o seu próprio perfil.");
+        }
         Usuario existente = usuarioRepository.findById(dto.id())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado: " + dto.id()));
 

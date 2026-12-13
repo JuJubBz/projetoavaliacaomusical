@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { EVENTO_SESSAO_EXPIRADA, definirToken } from '../services/api';
 import * as dados from '../services/dados';
 
 const STORAGE_KEY = 'riffreview_usuario';
@@ -86,7 +87,19 @@ export function AuthProvider({ children }) {
   const sair = useCallback(() => {
     setUsuario(null);
     localStorage.removeItem(STORAGE_KEY);
+    definirToken(null);
   }, []);
+
+  // A API recusou o token (venceu ou é inválido): encerra a sessão e pede login de novo
+  useEffect(() => {
+    const aoExpirar = () => {
+      if (!localStorage.getItem(STORAGE_KEY)) return;
+      sair();
+      abrirLogin(null, 'continuar');
+    };
+    window.addEventListener(EVENTO_SESSAO_EXPIRADA, aoExpirar);
+    return () => window.removeEventListener(EVENTO_SESSAO_EXPIRADA, aoExpirar);
+  }, [sair, abrirLogin]);
 
   return (
     <AuthContext.Provider

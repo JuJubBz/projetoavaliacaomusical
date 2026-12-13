@@ -10,12 +10,9 @@ import jakarta.validation.constraints.Size;
 /**
  * DTO de entrada para publicar uma nova avaliação (POST /api/avaliacoes).
  * Usado pela tela "Criar avaliação".
+ * O autor não vem no corpo: é o usuário do token JWT (RNF10).
  */
 public record AvaliacaoRequestDTO(
-
-        @NotNull(message = "O autor é obrigatório")
-        @Positive(message = "Id de autor inválido")
-        Long autorId,
 
         @NotNull(message = "A obra é obrigatória")
         @Positive(message = "Id de obra inválido")

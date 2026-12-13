@@ -7,7 +7,7 @@
  *
  * O que for criado, editado ou excluído no modo de exemplo fica salvo no navegador (localStorage).
  */
-import { api } from './api';
+import { api, definirToken } from './api';
 import { nomePublico } from '../utils/formatar';
 import { ARTISTAS, AVALIACOES, CONTA_DEMO, OBRAS, USUARIOS } from '../data/exemplo';
 
@@ -123,7 +123,7 @@ export function criarAvaliacao({ obra, nota, texto, imagemUrl }, usuario) {
         const importada = await api.importarObraDeezer(obra);
         obraId = importada.id;
       }
-      const criada = await api.criarAvaliacao({ autorId: usuario.id, obraId, nota, texto });
+      const criada = await api.criarAvaliacao({ obraId, nota, texto });
       return normalizarAvaliacao(criada);
     },
     async () => {
@@ -159,10 +159,11 @@ export function criarAvaliacao({ obra, nota, texto, imagemUrl }, usuario) {
   );
 }
 
-export function atualizarAvaliacao(avaliacao, { nota, texto, imagemUrl }, usuario) {
+// O usuário fica no parâmetro por compatibilidade; na API, quem identifica o autor é o token
+export function atualizarAvaliacao(avaliacao, { nota, texto, imagemUrl }, _usuario) {
   return comReserva(
     async () =>
-      normalizarAvaliacao(await api.atualizarAvaliacao({ id: avaliacao.id, nota, texto }, usuario.id)),
+      normalizarAvaliacao(await api.atualizarAvaliacao({ id: avaliacao.id, nota, texto })),
     async () => {
       const alteracoes = lerAlteracoes();
       const mudancas = { nota, texto, editadaEm: new Date().toISOString() };
@@ -176,9 +177,9 @@ export function atualizarAvaliacao(avaliacao, { nota, texto, imagemUrl }, usuari
   );
 }
 
-export function excluirAvaliacao(avaliacao, usuario) {
+export function excluirAvaliacao(avaliacao, _usuario) {
   return comReserva(
-    () => api.excluirAvaliacao(avaliacao.id, usuario.id),
+    () => api.excluirAvaliacao(avaliacao.id),
     async () => {
       const alteracoes = lerAlteracoes();
       alteracoes.novas = alteracoes.novas.filter((a) => a.id !== avaliacao.id);
@@ -241,9 +242,16 @@ function erroCredenciais() {
   return erro;
 }
 
+/** Faz login na API, guarda o token JWT e devolve os dados do usuário. */
+async function entrarNaApi(email, senha) {
+  const resposta = await api.login({ email, senha });
+  definirToken(resposta.token);
+  return resposta.usuario;
+}
+
 export function entrar(email, senha) {
   return comReserva(
-    () => api.login({ email, senha }),
+    () => entrarNaApi(email, senha),
     async () => {
       const emailNormal = email.trim().toLowerCase();
       if (emailNormal === CONTA_DEMO.email && senha === CONTA_DEMO.senha) {
@@ -259,7 +267,11 @@ export function entrar(email, senha) {
 
 export function cadastrar({ nome, email, senha, aceitarTermos }) {
   return comReserva(
-    () => api.cadastrarUsuario({ nome, email, senha, aceitarTermos }),
+    // Depois do cadastro já faz o login, para o onboarding poder salvar o perfil com o token
+    async () => {
+      await api.cadastrarUsuario({ nome, email, senha, aceitarTermos });
+      return entrarNaApi(email, senha);
+    },
     async () => {
       const emailNormal = email.trim().toLowerCase();
       const contas = lerContasLocais();

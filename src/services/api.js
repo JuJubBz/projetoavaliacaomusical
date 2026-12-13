@@ -4,15 +4,46 @@
  */
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
+const CHAVE_TOKEN = 'riffreview_token';
+
+/** Evento disparado quando a API recusa o token (expirou ou é inválido). O AuthContext escuta. */
+export const EVENTO_SESSAO_EXPIRADA = 'riffreview:sessao-expirada';
+
+function lerToken() {
+  try {
+    return localStorage.getItem(CHAVE_TOKEN);
+  } catch {
+    return null;
+  }
+}
+
+/** Guarda (ou apaga, com null) o token JWT recebido no login. */
+export function definirToken(token) {
+  try {
+    if (token) localStorage.setItem(CHAVE_TOKEN, token);
+    else localStorage.removeItem(CHAVE_TOKEN);
+  } catch {
+    // Sem localStorage: o login vale só até recarregar a página
+  }
+}
 
 async function request(endpoint, options = {}) {
+  const token = lerToken();
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    ...options,
     headers: {
       'Content-Type': 'application/json',
+      // Token JWT nas rotas que gravam dados (RNF10)
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {}),
     },
-    ...options,
   });
+
+  // 401 = sem token, ou token vencido: a sessão local não vale mais
+  if (response.status === 401) {
+    definirToken(null);
+    window.dispatchEvent(new Event(EVENTO_SESSAO_EXPIRADA));
+  }
 
   if (response.status === 204) {
     return null;
@@ -47,16 +78,12 @@ export const api = {
   listarAvaliacoesPorObra: (obraId) => request(`/avaliacoes/obra/${obraId}`),
   criarAvaliacao: (payload) =>
     request('/avaliacoes', { method: 'POST', body: JSON.stringify(payload) }),
-  atualizarAvaliacao: (payload, autorId) => {
-    const query = autorId ? `?autorId=${autorId}` : '';
-    return request(`/avaliacoes${query}`, { method: 'PUT', body: JSON.stringify(payload) });
-  },
+  // O autor sai do token: não vai mais na URL nem no corpo
+  atualizarAvaliacao: (payload) =>
+    request('/avaliacoes', { method: 'PUT', body: JSON.stringify(payload) }),
   curtirAvaliacao: (id) =>
     request(`/avaliacoes/${id}/curtir`, { method: 'POST' }),
-  excluirAvaliacao: (id, autorId) => {
-    const query = autorId ? `?autorId=${autorId}` : '';
-    return request(`/avaliacoes/${id}${query}`, { method: 'DELETE' });
-  },
+  excluirAvaliacao: (id) => request(`/avaliacoes/${id}`, { method: 'DELETE' }),
 
   // === Obras (Músicas / Álbuns) ===
   listarObras: () => request('/obras'),
@@ -92,6 +119,7 @@ export const api = {
     request('/usuarios', { method: 'POST', body: JSON.stringify(payload) }),
   atualizarUsuario: (payload) =>
     request('/usuarios', { method: 'PUT', body: JSON.stringify(payload) }),
+  /** Devolve { token, tipo, expiraEmSegundos, usuario }. */
   login: (payload) =>
     request('/usuarios/login', { method: 'POST', body: JSON.stringify(payload) }),
 };

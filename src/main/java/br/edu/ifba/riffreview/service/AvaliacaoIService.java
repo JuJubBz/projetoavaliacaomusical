@@ -18,7 +18,7 @@ public interface AvaliacaoIService {
 
     List<AvaliacaoResponseDTO> findByObraId(Long obraId);
 
-    AvaliacaoResponseDTO save(AvaliacaoRequestDTO dto);
+    AvaliacaoResponseDTO save(AvaliacaoRequestDTO dto, Long autorId);
 
     AvaliacaoResponseDTO update(AvaliacaoUpdateRequestDTO dto, Long autorIdSolicitante);
 
