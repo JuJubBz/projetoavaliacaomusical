@@ -135,6 +135,13 @@ export const api = {
   curtirComentario: (id) => request(`/comentarios/${id}/curtir`, { method: 'POST' }),
   descurtirComentario: (id) => request(`/comentarios/${id}/curtir`, { method: 'DELETE' }),
 
+  // === Gerenciar conta (RF07). Tudo exige token e a senha atual ===
+  alterarEmail: (novoEmail, senhaAtual) =>
+    request('/usuarios/me/email', { method: 'PUT', body: JSON.stringify({ novoEmail, senhaAtual }) }),
+  alterarSenha: (senhaAtual, novaSenha) =>
+    request('/usuarios/me/senha', { method: 'PUT', body: JSON.stringify({ senhaAtual, novaSenha }) }),
+  excluirConta: (senha) => request('/usuarios/me', { method: 'DELETE', body: JSON.stringify({ senha }) }),
+
   // === Usuários / Perfil Pessoal e Login (BCrypt) ===
   listarUsuarios: () => request('/usuarios'),
   /** Perfil público (sem e-mail e sem o nome do cadastro). */

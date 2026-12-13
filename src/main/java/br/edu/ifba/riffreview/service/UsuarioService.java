@@ -208,7 +208,8 @@ public class UsuarioService implements UsuarioIService {
         return foto;
     }
 
-    private void validarPoliticaSenha(String senha) {
+    /** Regra de senha (RNF08). Também usada pelo ContaService ao trocar a senha. */
+    static void validarPoliticaSenha(String senha) {
         if (senha == null || senha.length() < 8) {
             throw new RegraNegocioException("A senha deve ter no mínimo 8 caracteres.");
         }

@@ -2,6 +2,7 @@ package br.edu.ifba.riffreview.repository;
 
 import br.edu.ifba.riffreview.entity.ArtistaSeguido;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -18,4 +19,8 @@ public interface ArtistaSeguidoRepository extends JpaRepository<ArtistaSeguido, 
     List<ArtistaSeguido> listarDoUsuario(@Param("usuarioId") Long usuarioId);
 
     long countByArtistaId(Long artistaId);
+
+    @Modifying
+    @Query("delete from ArtistaSeguido a where a.usuario.id = :usuarioId")
+    int apagarDoUsuario(@Param("usuarioId") Long usuarioId);
 }

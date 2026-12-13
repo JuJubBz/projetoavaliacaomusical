@@ -2,6 +2,7 @@ package br.edu.ifba.riffreview.repository;
 
 import br.edu.ifba.riffreview.entity.CurtidaComentario;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -20,6 +21,10 @@ public interface CurtidaComentarioRepository extends JpaRepository<CurtidaComent
     Optional<CurtidaComentario> findByUsuarioIdAndComentarioId(Long usuarioId, Long comentarioId);
 
     long countByComentarioId(Long comentarioId);
+
+    @Modifying
+    @Query("delete from CurtidaComentario c where c.usuario.id = :usuarioId")
+    int apagarDoUsuario(@Param("usuarioId") Long usuarioId);
 
     @Query("select c.comentario.id, count(c) from CurtidaComentario c where c.comentario.id in :ids group by c.comentario.id")
     List<Object[]> contarAgrupado(@Param("ids") Collection<Long> ids);

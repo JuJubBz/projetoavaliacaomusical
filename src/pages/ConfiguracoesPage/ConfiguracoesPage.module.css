@@ -377,3 +377,71 @@
   font-weight: 600;
   text-decoration: underline;
 }
+
+/* ---------- Conta (RF07) ---------- */
+.linhaConta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.linhaConta > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 260px;
+}
+
+.linhaConta .descricao {
+  margin: 0;
+}
+
+.valorConta {
+  margin: 0;
+  font-size: 15px;
+}
+
+.formConta {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--neutro-fundo);
+}
+
+.zonaPerigo {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--neutro-borda);
+}
+
+.avisoPerigo {
+  margin: 0;
+  color: var(--erro);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.botaoPerigo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1px solid var(--erro);
+  border-radius: var(--radius-full);
+  background: var(--erro);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.botaoPerigo:disabled {
+  opacity: 0.6;
+}

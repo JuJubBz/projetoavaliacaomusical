@@ -2,6 +2,7 @@ package br.edu.ifba.riffreview.repository;
 
 import br.edu.ifba.riffreview.entity.Comentario;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -15,6 +16,11 @@ public interface ComentarioRepository extends JpaRepository<Comentario, Long> {
     /** Todos os comentários e respostas da avaliação, com o autor junto. */
     @Query("select c from Comentario c join fetch c.autor where c.avaliacao.id = :avaliacaoId order by c.criadoEm asc")
     List<Comentario> listarDaAvaliacao(@Param("avaliacaoId") Long avaliacaoId);
+
+    /** Respostas de outras pessoas a esses comentários saem junto (ON DELETE CASCADE em pai_id). */
+    @Modifying
+    @Query("delete from Comentario c where c.autor.id = :autorId")
+    int apagarDoAutor(@Param("autorId") Long autorId);
 
     @Query("""
             select c.avaliacao.id, count(c) from Comentario c

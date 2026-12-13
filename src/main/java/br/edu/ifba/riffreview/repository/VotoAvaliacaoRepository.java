@@ -4,6 +4,7 @@ import br.edu.ifba.riffreview.entity.GrupoVoto;
 import br.edu.ifba.riffreview.entity.TipoVoto;
 import br.edu.ifba.riffreview.entity.VotoAvaliacao;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -19,6 +20,10 @@ public interface VotoAvaliacaoRepository extends JpaRepository<VotoAvaliacao, Lo
     Optional<VotoAvaliacao> findByUsuarioIdAndAvaliacaoIdAndGrupo(Long usuarioId, Long avaliacaoId, GrupoVoto grupo);
 
     List<VotoAvaliacao> findByUsuarioIdAndAvaliacaoId(Long usuarioId, Long avaliacaoId);
+
+    @Modifying
+    @Query("delete from VotoAvaliacao v where v.usuario.id = :usuarioId")
+    int apagarDoUsuario(@Param("usuarioId") Long usuarioId);
 
     @Query("select v.avaliacao.id, v.tipo from VotoAvaliacao v where v.usuario.id = :usuarioId")
     List<Object[]> listarVotosDoUsuario(@Param("usuarioId") Long usuarioId);

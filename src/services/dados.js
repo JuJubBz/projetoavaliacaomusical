@@ -319,6 +319,81 @@ export function cadastrar({ nome, email, senha, aceitarTermos }) {
   );
 }
 
+/* ---------- gerenciar conta (RF07) ---------- */
+
+function erroConta(mensagem, status = 400) {
+  const erro = new Error(mensagem);
+  erro.status = status;
+  return erro;
+}
+
+/**
+ * Sem servidor: confere a senha da conta criada neste navegador e chama fn(conta, contas).
+ * A conta de demonstração não pode ser alterada.
+ */
+async function mexerNaContaLocal(usuario, senha, fn) {
+  if (usuario.origem === 'exemplo') throw erroConta('A conta de demonstração não pode ser alterada.');
+  const contas = lerContasLocais();
+  const conta = contas.find((c) => Number(c.id) === Number(usuario.id));
+  if (!conta) throw erroConta('Conta não encontrada.', 404);
+  if (conta.senhaHash !== (await hashSenha(senha))) throw erroConta('Senha atual incorreta.');
+  const resultado = await fn(conta, contas);
+  localStorage.setItem(CHAVE_CONTAS, JSON.stringify(contas));
+  return resultado;
+}
+
+/** Mesma regra do back-end (RNF08). Devolve a mensagem de erro ou ''. */
+export function erroDaSenha(senha) {
+  if (!senha || senha.length < 8) return 'A senha deve ter no mínimo 8 caracteres.';
+  if (!/[a-zA-Z]/.test(senha) || !/\d/.test(senha)) return 'A senha deve ter pelo menos uma letra e um número.';
+  return '';
+}
+
+export function alterarEmail(usuario, novoEmail, senhaAtual) {
+  return comReserva(
+    async () => normalizarUsuario(await api.alterarEmail(novoEmail, senhaAtual)),
+    () =>
+      mexerNaContaLocal(usuario, senhaAtual, (conta, contas) => {
+        const email = novoEmail.trim().toLowerCase();
+        if (email === conta.email) throw erroConta('Esse já é o seu e-mail.');
+        if (email === CONTA_DEMO.email || contas.some((c) => c.email === email)) {
+          throw erroConta('Já existe uma conta com este e-mail.', 409);
+        }
+        conta.email = email;
+        return { ...usuario, email };
+      }),
+  );
+}
+
+export function alterarSenha(usuario, senhaAtual, novaSenha) {
+  return comReserva(
+    () => api.alterarSenha(senhaAtual, novaSenha),
+    () =>
+      mexerNaContaLocal(usuario, senhaAtual, async (conta) => {
+        const novoHash = await hashSenha(novaSenha);
+        if (novoHash === conta.senhaHash) throw erroConta('A nova senha precisa ser diferente da atual.');
+        conta.senhaHash = novoHash;
+      }),
+  );
+}
+
+/** Apaga a conta (no banco ou neste navegador). Depois disso a tela chama sair(). */
+export function excluirConta(usuario, senha) {
+  return comReserva(
+    () => api.excluirConta(senha),
+    () =>
+      mexerNaContaLocal(usuario, senha, (conta, contas) => {
+        contas.splice(contas.indexOf(conta), 1);
+        const perfis = lerPerfisLocais();
+        delete perfis[`local:${usuario.id}`];
+        localStorage.setItem(CHAVE_PERFIS, JSON.stringify(perfis));
+        const alteracoes = lerAlteracoes();
+        alteracoes.novas = alteracoes.novas.filter((a) => Number(a.autorId) !== Number(usuario.id));
+        salvarAlteracoes(alteracoes);
+      }),
+  );
+}
+
 /* ---------- perfis (D1) e configurações (D6) ---------- */
 
 const CHAVE_PERFIS = 'riffreview_perfis_locais';

@@ -365,7 +365,11 @@ function SecaoAparencia() {
 /* ---------- Conta ---------- */
 
 function SecaoConta({ usuario, navegar }) {
+  const { atualizarSessao, sair } = useAuth();
+  const { avisar } = useUi();
   const [conta, setConta] = useState(usuario);
+  // Qual formulário está aberto: 'email', 'senha', 'excluir' ou null
+  const [aberto, setAberto] = useState(null);
 
   // Data e versão do aceite vêm do /me (a sessão de quem entrou antes pode não ter)
   useEffect(() => {
@@ -381,14 +385,66 @@ function SecaoConta({ usuario, navegar }) {
 
   const aceiteEm = conta.termosAceitosEm ? new Date(conta.termosAceitosEm) : null;
   const versaoAceita = conta.versaoTermosAceitos;
+  const fechar = () => setAberto(null);
+
+  const sairDaConta = () => {
+    sair();
+    navegar('inicio');
+  };
 
   return (
     <div className={styles.cartao}>
       <h2>Conta</h2>
-      <Campo id="cfg-email" rotulo="E-mail" ajuda="Usado para entrar. Não aparece para ninguém.">
-        <input id="cfg-email" value={usuario.email || ''} readOnly />
-      </Campo>
 
+      {/* E-mail */}
+      <div className={styles.linhaConta}>
+        <div>
+          <span className={styles.rotulo}>E-mail</span>
+          <p className={styles.valorConta}>{usuario.email}</p>
+          <span className={styles.ajuda}>Usado para entrar. Não aparece para ninguém.</span>
+        </div>
+        {aberto !== 'email' && (
+          <button type="button" className="btn btn-outline" onClick={() => setAberto('email')}>
+            Alterar e-mail
+          </button>
+        )}
+      </div>
+      {aberto === 'email' && (
+        <FormEmail
+          usuario={usuario}
+          onCancelar={fechar}
+          onSalvo={(email) => {
+            atualizarSessao({ ...usuario, email });
+            fechar();
+            avisar('E-mail alterado');
+          }}
+        />
+      )}
+
+      {/* Senha */}
+      <div className={styles.linhaConta}>
+        <div>
+          <span className={styles.rotulo}>Senha</span>
+          <p className={styles.valorConta}>••••••••</p>
+        </div>
+        {aberto !== 'senha' && (
+          <button type="button" className="btn btn-outline" onClick={() => setAberto('senha')}>
+            Alterar senha
+          </button>
+        )}
+      </div>
+      {aberto === 'senha' && (
+        <FormSenha
+          usuario={usuario}
+          onCancelar={fechar}
+          onSalvo={() => {
+            fechar();
+            avisar('Senha alterada');
+          }}
+        />
+      )}
+
+      {/* Termos */}
       <div className={styles.campo}>
         <span className={styles.rotulo}>Termos e privacidade</span>
         <p className={styles.descricao}>
@@ -406,8 +462,177 @@ function SecaoConta({ usuario, navegar }) {
           </button>
         </div>
       </div>
-      <p className={styles.descricao}>Trocar senha e excluir a conta chegam na próxima etapa.</p>
+
+      {/* Sair */}
+      <div className={styles.linhaConta}>
+        <div>
+          <span className={styles.rotulo}>Sair</span>
+          <p className={styles.descricao}>Encerra a sessão neste navegador.</p>
+        </div>
+        <button type="button" className="btn btn-outline" onClick={sairDaConta}>
+          <LogOut size={16} aria-hidden="true" /> Sair da conta
+        </button>
+      </div>
+
+      {/* Excluir */}
+      <div className={styles.zonaPerigo}>
+        <div className={styles.linhaConta}>
+          <div>
+            <span className={styles.rotulo}>Excluir conta</span>
+            <p className={styles.descricao}>
+              Apaga a conta, o perfil, as avaliações, os comentários, os votos e quem você segue. Não dá para desfazer.
+            </p>
+          </div>
+          {aberto !== 'excluir' && (
+            <button type="button" className={styles.botaoPerigo} onClick={() => setAberto('excluir')}>
+              Excluir conta
+            </button>
+          )}
+        </div>
+        {aberto === 'excluir' && (
+          <FormExcluir
+            usuario={usuario}
+            onCancelar={fechar}
+            onExcluida={() => {
+              sairDaConta();
+              avisar('Sua conta foi excluída.');
+            }}
+          />
+        )}
+      </div>
     </div>
+  );
+}
+
+/** Erro que veio da API ou do modo de exemplo, para mostrar embaixo do formulário. */
+const mensagemDe = (err) => err?.message || 'Não deu para salvar agora. Tente de novo.';
+
+function FormEmail({ usuario, onCancelar, onSalvo }) {
+  const [novoEmail, setNovoEmail] = useState('');
+  const [senha, setSenha] = useState('');
+  const [erro, setErro] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(novoEmail.trim());
+
+  const salvar = async (e) => {
+    e.preventDefault();
+    if (!emailValido) return setErro('Digite um e-mail válido.');
+    if (!senha) return setErro('Digite sua senha atual.');
+    setSalvando(true);
+    setErro('');
+    try {
+      const salvo = await dados.alterarEmail(usuario, novoEmail.trim(), senha);
+      onSalvo(salvo?.email || novoEmail.trim().toLowerCase());
+    } catch (err) {
+      setErro(mensagemDe(err));
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <form className={styles.formConta} onSubmit={salvar} noValidate>
+      <Campo id="conta-email" rotulo="Novo e-mail">
+        <input id="conta-email" type="email" value={novoEmail} autoComplete="email" autoFocus onChange={(e) => setNovoEmail(e.target.value)} />
+      </Campo>
+      <Campo id="conta-email-senha" rotulo="Senha atual" ajuda="Para confirmar que é você.">
+        <input id="conta-email-senha" type="password" value={senha} autoComplete="current-password" onChange={(e) => setSenha(e.target.value)} />
+      </Campo>
+      {erro && <p className={styles.erro} role="alert">{erro}</p>}
+      <div className={styles.botoes}>
+        <button type="button" className="btn btn-outline" onClick={onCancelar}>
+          Cancelar
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={salvando}>
+          {salvando ? 'Salvando...' : 'Salvar e-mail'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function FormSenha({ usuario, onCancelar, onSalvo }) {
+  const [form, setForm] = useState({ atual: '', nova: '', confirmar: '' });
+  const [erro, setErro] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  const mudar = (campo) => (e) => setForm({ ...form, [campo]: e.target.value });
+  const erroNova = form.nova ? dados.erroDaSenha(form.nova) : '';
+  const erroConfirmar = form.confirmar && form.confirmar !== form.nova ? 'As senhas não são iguais.' : '';
+
+  const salvar = async (e) => {
+    e.preventDefault();
+    if (!form.atual) return setErro('Digite sua senha atual.');
+    const problema = dados.erroDaSenha(form.nova) || (form.confirmar !== form.nova ? 'As senhas não são iguais.' : '');
+    if (problema) return setErro(problema);
+    setSalvando(true);
+    setErro('');
+    try {
+      await dados.alterarSenha(usuario, form.atual, form.nova);
+      onSalvo();
+    } catch (err) {
+      setErro(mensagemDe(err));
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <form className={styles.formConta} onSubmit={salvar} noValidate>
+      <Campo id="conta-senha-atual" rotulo="Senha atual">
+        <input id="conta-senha-atual" type="password" value={form.atual} autoComplete="current-password" autoFocus onChange={mudar('atual')} />
+      </Campo>
+      <Campo id="conta-senha-nova" rotulo="Nova senha" ajuda="Pelo menos 8 caracteres, com letras e números." erro={erroNova}>
+        <input id="conta-senha-nova" type="password" value={form.nova} autoComplete="new-password" onChange={mudar('nova')} />
+      </Campo>
+      <Campo id="conta-senha-confirmar" rotulo="Confirmar nova senha" erro={erroConfirmar}>
+        <input id="conta-senha-confirmar" type="password" value={form.confirmar} autoComplete="new-password" onChange={mudar('confirmar')} />
+      </Campo>
+      {erro && <p className={styles.erro} role="alert">{erro}</p>}
+      <div className={styles.botoes}>
+        <button type="button" className="btn btn-outline" onClick={onCancelar}>
+          Cancelar
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={salvando}>
+          {salvando ? 'Salvando...' : 'Salvar senha'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function FormExcluir({ usuario, onCancelar, onExcluida }) {
+  const [senha, setSenha] = useState('');
+  const [erro, setErro] = useState('');
+  const [excluindo, setExcluindo] = useState(false);
+
+  const excluir = async (e) => {
+    e.preventDefault();
+    if (!senha) return setErro('Digite sua senha para confirmar.');
+    setExcluindo(true);
+    setErro('');
+    try {
+      await dados.excluirConta(usuario, senha);
+      onExcluida();
+    } catch (err) {
+      setErro(mensagemDe(err));
+      setExcluindo(false);
+    }
+  };
+
+  return (
+    <form className={styles.formConta} onSubmit={excluir} noValidate>
+      <p className={styles.avisoPerigo}>Tem certeza? Tudo o que você publicou vai sumir para todo mundo.</p>
+      <Campo id="conta-excluir-senha" rotulo="Digite sua senha para confirmar">
+        <input id="conta-excluir-senha" type="password" value={senha} autoComplete="current-password" autoFocus onChange={(e) => setSenha(e.target.value)} />
+      </Campo>
+      {erro && <p className={styles.erro} role="alert">{erro}</p>}
+      <div className={styles.botoes}>
+        <button type="button" className="btn btn-outline" onClick={onCancelar}>
+          Cancelar
+        </button>
+        <button type="submit" className={styles.botaoPerigo} disabled={excluindo}>
+          {excluindo ? 'Excluindo...' : 'Excluir minha conta'}
+        </button>
+      </div>
+    </form>
   );
 }
 

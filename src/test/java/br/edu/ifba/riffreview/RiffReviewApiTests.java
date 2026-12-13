@@ -137,6 +137,18 @@ class RiffReviewApiTests {
     }
 
     @Test
+    void gerenciarContaSemTokenRetorna401() throws Exception {
+        mockMvcComSeguranca().perform(delete("/api/usuarios/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"senha\":\"qualquer1\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvcComSeguranca().perform(put("/api/usuarios/me/senha")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"senhaAtual\":\"a1234567\",\"novaSenha\":\"b1234567\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void comentariosDeAvaliacaoInexistenteRetorna404() throws Exception {
         mockMvcComSeguranca().perform(get("/api/avaliacoes/999999999/comentarios"))
                 .andExpect(status().isNotFound());

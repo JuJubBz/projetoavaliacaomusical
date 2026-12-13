@@ -4,6 +4,7 @@ import br.edu.ifba.riffreview.entity.Avaliacao;
 import br.edu.ifba.riffreview.entity.TipoObra;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -27,6 +28,11 @@ public interface AvaliacaoRepository extends JpaRepository<Avaliacao, Long> {
             Sort sort);
 
     List<Avaliacao> findByAutorIdOrderByCriadoEmDesc(Long autorId);
+
+    /** Exclusão de conta. Votos e comentários nessas avaliações saem junto (ON DELETE CASCADE). */
+    @Modifying
+    @Query("DELETE FROM Avaliacao a WHERE a.autor.id = :autorId")
+    int apagarDoAutor(@Param("autorId") Long autorId);
 
     List<Avaliacao> findByObraIdOrderByCriadoEmDesc(Long obraId);
 

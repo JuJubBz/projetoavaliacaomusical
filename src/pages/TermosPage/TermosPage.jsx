@@ -197,19 +197,19 @@ function Privacidade({ navegar }) {
       <h2>5. Seus direitos (art. 18)</h2>
       <ul>
         <li>Saber quais dados temos sobre você e receber uma cópia.</li>
-        <li>Corrigir dados errados. A maior parte você muda sozinho em Configurações.</li>
+        <li>Corrigir dados errados. Perfil, e-mail e senha você muda sozinho em Configurações.</li>
         <li>Pedir que seus dados sejam apagados e retirar o consentimento a qualquer momento.</li>
         <li>Saber com quem seus dados foram compartilhados.</li>
       </ul>
       <p>
-        Para pedir qualquer um desses direitos, fale com a equipe do projeto no IFBA, Campus Irecê. A exclusão da conta
-        pelas Configurações ainda está em desenvolvimento.
+        Para excluir a conta, vá em Configurações, depois Conta, e confirme com a sua senha. Para os outros direitos,
+        fale com a equipe do projeto no IFBA, Campus Irecê.
       </p>
 
       <h2>6. Por quanto tempo</h2>
       <p>
-        Os dados ficam guardados enquanto a conta existir. Se você pedir a exclusão, apagamos a conta e o que está ligado
-        a ela: avaliações, comentários, votos, curtidas e seguidores.
+        Os dados ficam guardados enquanto a conta existir. Quando você exclui a conta, apagamos na hora a conta e o que
+        está ligado a ela: avaliações, comentários, votos, curtidas e seguidores.
       </p>
 
       <h2>7. Segurança</h2>
