@@ -29,5 +29,7 @@ public record AvaliacaoResponseDTO(
         long naoUtil,
         long concordo,
         long discordo,
-        long comentarios) {
+        long comentarios,
+        // Imagem própria do card; nula = usar obraCapaUrl
+        String imagemUrl) {
 }

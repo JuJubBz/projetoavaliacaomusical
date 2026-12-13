@@ -22,7 +22,7 @@ const SECOES = [
 
 const USERNAME_VALIDO = /^[a-z0-9_.]{3,20}$/;
 const LIMITE_BIO = 160;
-const TAMANHO_MAX_FOTO = 2 * 1024 * 1024;
+const TAMANHO_MAX_FOTO = 5 * 1024 * 1024; // LRH01
 
 /** Junta os favoritos escolhidos no formato salvo no banco: "12,15,7". */
 const paraTexto = (itens) => itens.map((i) => i.id ?? i.titulo).join(',');
@@ -128,7 +128,7 @@ function SecaoPerfil({ usuario, atualizarSessao, navegar }) {
     e.target.value = '';
     if (!arquivo) return;
     if (!arquivo.type.startsWith('image/') || arquivo.size > TAMANHO_MAX_FOTO) {
-      avisar('Escolha uma imagem JPG ou PNG de até 2 MB.', { tipo: 'erro' });
+      avisar('Escolha uma imagem JPG ou PNG de até 5 MB.', { tipo: 'erro' });
       return;
     }
     reduzirFoto(arquivo)

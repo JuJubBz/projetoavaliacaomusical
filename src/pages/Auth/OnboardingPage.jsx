@@ -14,7 +14,7 @@ import styles from './Auth.module.css';
 const USERNAME_VALIDO = /^[a-z0-9_.]{3,20}$/;
 const LIMITE_BIO = 160;
 const MINIMO_ARTISTAS = 3;
-const TAMANHO_MAX_FOTO = 2 * 1024 * 1024;
+const TAMANHO_MAX_FOTO = 5 * 1024 * 1024; // LRH01
 
 function Progresso({ passo }) {
   return (
@@ -76,7 +76,7 @@ export function OnboardingPage({ navegar }) {
       return;
     }
     if (arquivo.size > TAMANHO_MAX_FOTO) {
-      avisar('A foto precisa ter até 2 MB.', { tipo: 'erro' });
+      avisar('A foto precisa ter até 5 MB.', { tipo: 'erro' });
       return;
     }
     reduzirFoto(arquivo)
@@ -134,7 +134,7 @@ export function OnboardingPage({ navegar }) {
               </span>
             </button>
             <input ref={inputFoto} type="file" accept="image/*" hidden onChange={escolherFoto} />
-            <span className={styles.ajuda}>JPG ou PNG, até 2 MB.</span>
+            <span className={styles.ajuda}>JPG, PNG ou WEBP, até 5 MB.</span>
           </div>
 
           <div className={`${styles.campo} ${usernameErro ? styles.campoErro : ''}`}>

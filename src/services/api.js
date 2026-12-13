@@ -27,12 +27,16 @@ export function definirToken(token) {
   }
 }
 
+/** Endereço do servidor sem o "/api" (ex.: http://localhost:8080), para montar o link das imagens. */
+export const ORIGEM_API = API_BASE_URL.replace(/\/api\/?$/, '');
+
 async function request(endpoint, options = {}) {
   const token = lerToken();
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
     headers: {
-      'Content-Type': 'application/json',
+      // FormData (upload) define o próprio Content-Type, com o "boundary"
+      ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
       // Token JWT nas rotas que gravam dados (RNF10)
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {}),
@@ -134,6 +138,13 @@ export const api = {
   excluirComentario: (id) => request(`/comentarios/${id}`, { method: 'DELETE' }),
   curtirComentario: (id) => request(`/comentarios/${id}/curtir`, { method: 'POST' }),
   descurtirComentario: (id) => request(`/comentarios/${id}/curtir`, { method: 'DELETE' }),
+
+  // === Imagens (LRH01: até 5 MB). Devolve { id, url, tipoConteudo, tamanho } ===
+  enviarImagem: (arquivo, nome = 'imagem.jpg') => {
+    const corpo = new FormData();
+    corpo.append('arquivo', arquivo, nome);
+    return request('/imagens', { method: 'POST', body: corpo });
+  },
 
   // === Gerenciar conta (RF07). Tudo exige token e a senha atual ===
   alterarEmail: (novoEmail, senhaAtual) =>

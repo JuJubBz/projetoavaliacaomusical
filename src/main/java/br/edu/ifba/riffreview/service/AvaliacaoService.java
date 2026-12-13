@@ -32,6 +32,7 @@ public class AvaliacaoService implements AvaliacaoIService {
     private final UsuarioRepository usuarioRepository;
     private final ObraRepository obraRepository;
     private final AvaliacaoMapper avaliacaoMapper;
+    private final ImagemIService imagemService;
 
     @Override
     @Transactional(readOnly = true)
@@ -76,6 +77,7 @@ public class AvaliacaoService implements AvaliacaoIService {
         nova.setObra(obra);
         nova.setNota(dto.nota());
         nova.setTexto(dto.texto().trim());
+        nova.setImagemUrl(ImagemService.validarUrl(dto.imagemUrl()));
         nova.setCurtidas(0);
         nova.setCriadoEm(LocalDateTime.now());
 
@@ -89,6 +91,15 @@ public class AvaliacaoService implements AvaliacaoIService {
         validarAutoria(existente, autorIdSolicitante, "editar");
         existente.setNota(dto.nota());
         existente.setTexto(dto.texto().trim());
+        // null = o front não mexeu na imagem; "" = voltou para a capa da obra
+        if (dto.imagemUrl() != null) {
+            String antiga = existente.getImagemUrl();
+            String nova = ImagemService.validarUrl(dto.imagemUrl());
+            existente.setImagemUrl(nova);
+            if (antiga != null && !antiga.equals(nova)) {
+                imagemService.apagarSeForDoUsuario(antiga, autorIdSolicitante);
+            }
+        }
         return avaliacaoMapper.toResponse(avaliacaoRepository.save(existente));
     }
 
@@ -105,7 +116,9 @@ public class AvaliacaoService implements AvaliacaoIService {
     public void delete(Long id, Long autorIdSolicitante) {
         Avaliacao existente = buscarOuFalhar(id);
         validarAutoria(existente, autorIdSolicitante, "excluir");
+        String imagem = existente.getImagemUrl();
         avaliacaoRepository.delete(existente);
+        imagemService.apagarSeForDoUsuario(imagem, autorIdSolicitante);
     }
 
     /** O id do solicitante vem do token JWT, então não pode ser nulo nem ser de outra pessoa. */

@@ -39,6 +39,7 @@ public class UsuarioService implements UsuarioIService {
     private final UsuarioRepository usuarioRepository;
     private final UsuarioMapper usuarioMapper;
     private final PasswordEncoder passwordEncoder;
+    private final ImagemIService imagemService;
 
     @Override
     @Transactional(readOnly = true)
@@ -153,7 +154,13 @@ public class UsuarioService implements UsuarioIService {
             existente.setNomeUsuario(validarNomeUsuario(dto.nomeUsuario(), existente.getId()));
         }
         if (dto.fotoUrl() != null) {
-            existente.setFotoUrl(validarFoto(dto.fotoUrl()));
+            String antiga = existente.getFotoUrl();
+            String nova = validarFoto(dto.fotoUrl());
+            existente.setFotoUrl(nova);
+            // Trocou ou tirou a foto: a antiga não serve mais para nada
+            if (antiga != null && !antiga.equals(nova)) {
+                imagemService.apagarSeForDoUsuario(antiga, existente.getId());
+            }
         }
         if (dto.generos() != null) {
             existente.setGeneros(limparTexto(dto.generos()));
@@ -198,14 +205,15 @@ public class UsuarioService implements UsuarioIService {
         return nomeUsuario;
     }
 
-    /** Vazio remove a foto. Aceita só link http(s) ou imagem em data URL. */
+    /**
+     * Vazio remove a foto. Aceita imagem enviada pelo upload (/api/imagens/...), link http(s)
+     * e, por compatibilidade com as contas antigas, imagem em data URL.
+     */
     private String validarFoto(String valor) {
         String foto = valor.trim();
         if (foto.isEmpty()) return null;
-        if (!foto.startsWith("data:image/") && !foto.startsWith("https://") && !foto.startsWith("http://")) {
-            throw new RegraNegocioException("A foto precisa ser uma imagem.");
-        }
-        return foto;
+        if (foto.startsWith("data:image/")) return foto;
+        return ImagemService.validarUrl(foto);
     }
 
     /** Regra de senha (RNF08). Também usada pelo ContaService ao trocar a senha. */

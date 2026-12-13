@@ -39,6 +39,10 @@ public class Avaliacao {
     @Column(nullable = false)
     private LocalDateTime criadoEm = LocalDateTime.now();
 
+    /** Imagem própria do card (upload). Nula = o card usa a capa da obra. */
+    @Column(name = "imagem_url", length = 300)
+    private String imagemUrl;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "autor_id", nullable = false)
     private Usuario autor;

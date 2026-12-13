@@ -7,7 +7,8 @@
  *
  * O que for criado, editado ou excluído no modo de exemplo fica salvo no navegador (localStorage).
  */
-import { api, definirToken } from './api';
+import { ORIGEM_API, api, definirToken } from './api';
+import { dataUrlParaBlob } from '../utils/foto';
 import { nomePublico } from '../utils/formatar';
 import { ARTISTAS, ARTISTAS_SUGERIDOS, AVALIACOES, CONTA_DEMO, OBRAS, USUARIOS } from '../data/exemplo';
 
@@ -67,11 +68,44 @@ function avaliacoesDeExemplo() {
     .map((a) => ({ ...a, ...(editadas[a.id] || {}), ...(nomes[a.autorId] ? { autorNome: nomes[a.autorId] } : {}) }));
 }
 
+/* ---------- imagens (upload) ---------- */
+
+const PREFIXO_IMAGEM = '/api/imagens/';
+
+/** Caminho salvo no banco ("/api/imagens/abc") → link completo para o <img>. Outros links passam direto. */
+export function resolverImagem(url) {
+  if (!url) return null;
+  return url.startsWith(PREFIXO_IMAGEM) ? `${ORIGEM_API}${url}` : url;
+}
+
+/** Caminho inverso: link completo de uma imagem nossa → caminho para guardar no banco. */
+function caminhoDaImagem(url) {
+  if (!url) return '';
+  const nosso = `${ORIGEM_API}${PREFIXO_IMAGEM}`;
+  return url.startsWith(nosso) ? url.slice(ORIGEM_API.length) : url;
+}
+
+/**
+ * Garante que a imagem está guardada no servidor e devolve o caminho para salvar.
+ * Imagem nova (data URL, vinda do <input type="file">) é enviada; link que já existe só é convertido.
+ */
+async function guardarImagem(url) {
+  if (!url) return '';
+  if (!url.startsWith('data:')) return caminhoDaImagem(url);
+  const enviada = await api.enviarImagem(dataUrlParaBlob(url), 'imagem.jpg');
+  return enviada.url;
+}
+
 /** Deixa as avaliações da API no mesmo formato das de exemplo. */
 export function normalizarAvaliacao(a) {
   if (!a) return a;
+  const imagem = resolverImagem(a.imagemUrl);
   return {
     ...a,
+    // O card mostra a imagem enviada pela pessoa; sem ela, a capa da obra
+    imagemUrl: imagem,
+    capaDaObra: a.capaDaObra ?? a.obraCapaUrl,
+    obraCapaUrl: imagem || a.obraCapaUrl,
     util: a.util ?? a.curtidas ?? 0,
     naoUtil: a.naoUtil ?? 0,
     concordo: a.concordo ?? 0,
@@ -124,7 +158,8 @@ export function criarAvaliacao({ obra, nota, texto, imagemUrl }, usuario) {
         const importada = await api.importarObraDeezer(obra);
         obraId = importada.id;
       }
-      const criada = await api.criarAvaliacao({ obraId, nota, texto });
+      const imagem = await guardarImagem(imagemUrl);
+      const criada = await api.criarAvaliacao({ obraId, nota, texto, imagemUrl: imagem || null });
       return normalizarAvaliacao(criada);
     },
     async () => {
@@ -160,15 +195,22 @@ export function criarAvaliacao({ obra, nota, texto, imagemUrl }, usuario) {
   );
 }
 
-// O usuário fica no parâmetro por compatibilidade; na API, quem identifica o autor é o token
+/**
+ * O usuário fica no parâmetro por compatibilidade; na API, quem identifica o autor é o token.
+ * imagemUrl: undefined mantém a imagem, null volta para a capa da obra, data URL troca por uma nova.
+ */
 export function atualizarAvaliacao(avaliacao, { nota, texto, imagemUrl }, _usuario) {
   return comReserva(
-    async () =>
-      normalizarAvaliacao(await api.atualizarAvaliacao({ id: avaliacao.id, nota, texto })),
+    async () => {
+      // null no corpo = não mexer; "" = tirar a imagem
+      const imagem = imagemUrl === undefined ? null : await guardarImagem(imagemUrl);
+      return normalizarAvaliacao(await api.atualizarAvaliacao({ id: avaliacao.id, nota, texto, imagemUrl: imagem }));
+    },
     async () => {
       const alteracoes = lerAlteracoes();
       const mudancas = { nota, texto, editadaEm: new Date().toISOString() };
       if (imagemUrl) mudancas.obraCapaUrl = imagemUrl;
+      else if (imagemUrl === null && avaliacao.capaDaObra !== undefined) mudancas.obraCapaUrl = avaliacao.capaDaObra;
       const nova = alteracoes.novas.find((a) => a.id === avaliacao.id);
       if (nova) Object.assign(nova, mudancas);
       else alteracoes.editadas[avaliacao.id] = { ...(alteracoes.editadas[avaliacao.id] || {}), ...mudancas };
@@ -259,7 +301,7 @@ export function normalizarUsuario(u) {
   if (!u || u.origem) return u;
   const saida = { ...u };
   if (u.nomeUsuario !== undefined) saida.username = u.nomeUsuario || null;
-  if (u.fotoUrl !== undefined) saida.foto = u.fotoUrl || null;
+  if (u.fotoUrl !== undefined) saida.foto = resolverImagem(u.fotoUrl);
   if (u.generos !== undefined) saida.generos = lerGeneros(u.generos);
   return saida;
 }
@@ -459,7 +501,9 @@ export function atualizarPerfil(usuario, campos) {
     async () => {
       // Parte dos dados completos (/me): o perfil público não traz o nome do cadastro
       const atual = await api.buscarMeuPerfil();
-      return normalizarUsuario(await api.atualizarUsuario({ ...atual, ...camposParaApi(campos), id: usuario.id }));
+      // Foto nova vai primeiro para o armazenamento de imagens; no perfil fica só o caminho
+      const comFoto = campos.foto === undefined ? campos : { ...campos, foto: await guardarImagem(campos.foto) };
+      return normalizarUsuario(await api.atualizarUsuario({ ...atual, ...camposParaApi(comFoto), id: usuario.id }));
     },
     async () => {
       const salvos = lerPerfisLocais();
@@ -567,7 +611,7 @@ export function normalizarComentario(c) {
   return {
     ...c,
     autorCor: '#14532d',
-    autorFoto: c.autorFoto || null,
+    autorFoto: resolverImagem(c.autorFoto),
     curtido: Boolean(c.curtidoPorMim),
     curtidas: (c.curtidas || 0) - (c.curtidoPorMim ? 1 : 0),
     daApi: true,

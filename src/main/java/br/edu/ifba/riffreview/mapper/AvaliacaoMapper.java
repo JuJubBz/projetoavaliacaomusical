@@ -58,6 +58,7 @@ public class AvaliacaoMapper {
                 votos.getOrDefault(TipoVoto.NAO_UTIL, 0L),
                 votos.getOrDefault(TipoVoto.CONCORDO, 0L),
                 votos.getOrDefault(TipoVoto.DISCORDO, 0L),
-                totalComentarios);
+                totalComentarios,
+                avaliacao.getImagemUrl());
     }
 }

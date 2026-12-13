@@ -7,6 +7,7 @@ import { useSocial } from '../../context/SocialContext';
 import { useUi } from '../../context/UiContext';
 import { GENEROS } from '../../data/exemplo';
 import * as dados from '../../services/dados';
+import { reduzirImagem } from '../../utils/foto';
 import { ROTULOS_NOTA, nomeDoTipo, nomePublico } from '../../utils/formatar';
 import styles from './CreateReviewPage.module.css';
 
@@ -22,7 +23,8 @@ const obraDaAvaliacao = (a) => ({
   titulo: a.obraTitulo,
   tipo: a.obraTipo,
   genero: a.obraGenero,
-  capaUrl: a.obraCapaUrl,
+  // A capa da obra, não a imagem que a pessoa enviou para o card
+  capaUrl: a.capaDaObra ?? a.obraCapaUrl,
   cor: a.obraCor,
   ano: a.obraAno,
   faixa: a.obraFaixa,
@@ -85,6 +87,7 @@ export function CreateReviewPage({ obraIdInicial, obraInicial, avaliacaoId, onPu
           setObra(obraDaAvaliacao(a));
           setNota(a.nota);
           setTexto(a.texto);
+          setImagem(a.imagemUrl || null);
         })
         .catch(() => ativo && setErro('Não encontramos essa avaliação.'));
     } else if (obraIdInicial && !obraInicial) {
@@ -153,9 +156,10 @@ export function CreateReviewPage({ obraIdInicial, obraInicial, avaliacaoId, onPu
       avisar('A imagem precisa ter até 5 MB.', { tipo: 'erro' });
       return;
     }
-    const leitor = new FileReader();
-    leitor.onload = () => setImagem(leitor.result);
-    leitor.readAsDataURL(arquivo);
+    // Reduz antes de enviar (lado maior até 1600 px); o upload acontece ao publicar
+    reduzirImagem(arquivo)
+      .then(setImagem)
+      .catch((err) => avisar(err.message, { tipo: 'erro' }));
   };
 
   const tamanho = texto.trim().length;
@@ -174,7 +178,10 @@ export function CreateReviewPage({ obraIdInicial, obraInicial, avaliacaoId, onPu
           : '',
   };
   const valido = !Object.values(erros).some(Boolean);
-  const mudou = editando ? original && (nota !== original.nota || texto !== original.texto || imagem) : obra || nota || texto;
+  const imagemOriginal = original?.imagemUrl || null;
+  const mudou = editando
+    ? original && (nota !== original.nota || texto !== original.texto || imagem !== imagemOriginal)
+    : obra || nota || texto;
 
   const cancelar = async () => {
     if (mudou) {
@@ -197,7 +204,9 @@ export function CreateReviewPage({ obraIdInicial, obraInicial, avaliacaoId, onPu
     try {
       let resultado;
       if (editando) {
-        resultado = await dados.atualizarAvaliacao(original, { nota, texto: texto.trim(), imagemUrl: imagem }, usuario);
+        // undefined = não mexeu na imagem; null = voltou para a capa da obra
+        const imagemUrl = imagem === imagemOriginal ? undefined : imagem;
+        resultado = await dados.atualizarAvaliacao(original, { nota, texto: texto.trim(), imagemUrl }, usuario);
         avisar('Avaliação atualizada');
       } else {
         let obraFinal = obra;

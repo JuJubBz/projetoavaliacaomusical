@@ -23,5 +23,9 @@ public record AvaliacaoUpdateRequestDTO(
 
         @NotBlank(message = "O texto da avaliação é obrigatório")
         @Size(min = 5, max = 1500, message = "A avaliação deve ter entre 5 e 1500 caracteres")
-        String texto) {
+        String texto,
+
+        // Caminho devolvido pelo POST /api/imagens. Na edição: null mantém, "" tira a imagem
+        @Size(max = 300, message = "Endereço de imagem longo demais")
+        String imagemUrl) {
 }

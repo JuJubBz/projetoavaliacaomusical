@@ -149,6 +149,19 @@ class RiffReviewApiTests {
     }
 
     @Test
+    void uploadDeImagemSemTokenRetorna401() throws Exception {
+        mockMvcComSeguranca().perform(multipart("/api/imagens")
+                        .file(new org.springframework.mock.web.MockMultipartFile("arquivo", "a.png", "image/png", new byte[]{1, 2, 3})))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void imagemInexistenteRetorna404() throws Exception {
+        mockMvcComSeguranca().perform(get("/api/imagens/nao-existe"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void comentariosDeAvaliacaoInexistenteRetorna404() throws Exception {
         mockMvcComSeguranca().perform(get("/api/avaliacoes/999999999/comentarios"))
                 .andExpect(status().isNotFound());
