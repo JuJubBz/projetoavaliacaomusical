@@ -25,7 +25,7 @@ const FILTROS = [
  */
 export function ProfilePage({ userId, onAbrirCard, navegar, versaoFeed }) {
   const { usuario } = useAuth();
-  const { perfil: meuPerfil, totalSeguindo } = useSocial();
+  const { perfil: meuPerfil, totalSeguindo, segue } = useSocial();
   const { avisar } = useUi();
   const [pessoa, setPessoa] = useState(null);
   const [avaliacoes, setAvaliacoes] = useState([]);
@@ -34,6 +34,21 @@ export function ProfilePage({ userId, onAbrirCard, navegar, versaoFeed }) {
   const [erro, setErro] = useState('');
 
   const ehDono = Boolean(usuario && Number(usuario.id) === Number(userId));
+  const [rede, setRede] = useState(null);
+  // Muda quando eu sigo ou deixo de seguir esta pessoa: recarrega o número de seguidores
+  const euSigo = !ehDono && segue(userId);
+
+  useEffect(() => {
+    if (!userId) return undefined;
+    let ativo = true;
+    dados
+      .buscarRede(userId)
+      .then((r) => ativo && setRede(r))
+      .catch(() => ativo && setRede(null));
+    return () => {
+      ativo = false;
+    };
+  }, [userId, euSigo]);
 
   useEffect(() => {
     if (!userId) return undefined;
@@ -116,9 +131,14 @@ export function ProfilePage({ userId, onAbrirCard, navegar, versaoFeed }) {
             <span>
               <strong>{avaliacoes.length}</strong> {avaliacoes.length === 1 ? 'avaliação' : 'avaliações'}
             </span>
-            {ehDono && (
+            {rede && (
               <span>
-                <strong>{totalSeguindo}</strong> seguindo
+                <strong>{rede.seguidores.length}</strong> {rede.seguidores.length === 1 ? 'seguidor' : 'seguidores'}
+              </span>
+            )}
+            {(ehDono || rede) && (
+              <span>
+                <strong>{ehDono ? totalSeguindo : rede.seguindo.length + rede.artistas.length}</strong> seguindo
               </span>
             )}
           </div>

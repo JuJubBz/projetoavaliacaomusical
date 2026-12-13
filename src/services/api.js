@@ -112,6 +112,14 @@ export const api = {
   importarArtistaDeezer: (deezerItem) =>
     request('/deezer/importar-artista', { method: 'POST', body: JSON.stringify(deezerItem) }),
 
+  // === Seguir pessoas e artistas (RF24 e RF25). Gravar exige token ===
+  /** Devolve { seguindo, seguidores, artistas } do usuário. */
+  buscarRede: (usuarioId) => request(`/usuarios/${usuarioId}/rede`),
+  seguirUsuario: (id) => request(`/usuarios/${id}/seguir`, { method: 'POST' }),
+  deixarDeSeguirUsuario: (id) => request(`/usuarios/${id}/seguir`, { method: 'DELETE' }),
+  seguirArtista: (id) => request(`/artistas/${id}/seguir`, { method: 'POST' }),
+  deixarDeSeguirArtista: (id) => request(`/artistas/${id}/seguir`, { method: 'DELETE' }),
+
   // === Usuários / Perfil Pessoal e Login (BCrypt) ===
   listarUsuarios: () => request('/usuarios'),
   /** Perfil público (sem e-mail e sem o nome do cadastro). */

@@ -31,10 +31,13 @@ export function BotaoSeguir({ pessoaId, nome, compacto = false }) {
   const seguindo = segue(pessoaId);
   const tamanho = compacto ? styles.compacto : '';
 
+  const falhou = (erro) => avisar(erro?.message || 'Não deu para atualizar. Tente de novo.', { tipo: 'erro' });
+
   const seguir = () =>
     exigirLogin(() => {
-      alternarSeguir(pessoaId);
-      avisar(`Você agora segue ${nome}`);
+      alternarSeguir(pessoaId)
+        .then(() => avisar(`Você agora segue ${nome}`))
+        .catch(falhou);
     }, `seguir ${nome}`);
 
   const deixarDeSeguir = async () => {
@@ -48,7 +51,7 @@ export function BotaoSeguir({ pessoaId, nome, compacto = false }) {
       });
       if (!ok) return;
     }
-    alternarSeguir(pessoaId);
+    alternarSeguir(pessoaId).catch(falhou);
   };
 
   if (!usuario || !seguindo) {
@@ -84,5 +87,33 @@ export function BotaoSeguir({ pessoaId, nome, compacto = false }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** RF25 · Seguir artista: "Seguir" (verde) ou "Seguindo" (contorno; clicar de novo deixa de seguir). */
+export function BotaoSeguirArtista({ artistaId, nome }) {
+  const { exigirLogin } = useAuth();
+  const { segueArtista, alternarSeguirArtista } = useSocial();
+  const { avisar } = useUi();
+  const seguindo = segueArtista(artistaId);
+
+  const alternar = () =>
+    exigirLogin(() => {
+      const vaiSeguir = !segueArtista(artistaId);
+      alternarSeguirArtista(artistaId)
+        .then(() => avisar(vaiSeguir ? `Você agora segue ${nome}` : `Você deixou de seguir ${nome}`))
+        .catch((erro) => avisar(erro?.message || 'Não deu para atualizar. Tente de novo.', { tipo: 'erro' }));
+    }, `seguir ${nome}`);
+
+  return (
+    <button
+      type="button"
+      className={`${styles.botao} ${seguindo ? styles.contorno : styles.cheio}`}
+      onClick={alternar}
+      aria-pressed={seguindo}
+      title={seguindo ? 'Deixar de seguir' : undefined}
+    >
+      {seguindo ? 'Seguindo' : 'Seguir'}
+    </button>
   );
 }

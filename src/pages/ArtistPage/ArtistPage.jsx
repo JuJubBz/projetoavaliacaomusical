@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { BotaoSeguirArtista } from '../../components/BotaoSeguir/BotaoSeguir';
 import { MasonryGrid } from '../../components/MasonryGrid/MasonryGrid';
 import { ReviewCard } from '../../components/ReviewCard/ReviewCard';
 import { useAuth } from '../../context/AuthContext';
@@ -98,6 +99,7 @@ export function ArtistPage({
           <p className="stars">
             ★ Média geral: {artista.notaMedia} ({artista.totalAvaliacoes} avaliações)
           </p>
+          <BotaoSeguirArtista artistaId={artista.id} nome={artista.nome} />
         </div>
       </div>
 

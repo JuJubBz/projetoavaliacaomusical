@@ -113,4 +113,18 @@ class RiffReviewApiTests {
         mockMvcComSeguranca().perform(get("/api/usuarios/me"))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void seguirSemTokenRetorna401() throws Exception {
+        mockMvcComSeguranca().perform(post("/api/usuarios/1/seguir"))
+                .andExpect(status().isUnauthorized());
+        mockMvcComSeguranca().perform(delete("/api/artistas/1/seguir"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void redeDeUsuarioInexistenteRetorna404() throws Exception {
+        mockMvcComSeguranca().perform(get("/api/usuarios/999999999/rede"))
+                .andExpect(status().isNotFound());
+    }
 }

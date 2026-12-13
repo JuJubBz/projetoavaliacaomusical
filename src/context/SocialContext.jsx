@@ -1,11 +1,14 @@
 import { nomePublico } from '../utils/formatar';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { COMENTARIOS, SEGUINDO_DEMO, USUARIOS, buscarUsuarioExemplo } from '../data/exemplo';
+import * as dados from '../services/dados';
 import { useAuth } from './AuthContext';
 
 /**
- * Recursos sociais que a API ainda não tem: seguir pessoas e artistas, amigos,
- * votos Útil/Não útil e Concordo/Discordo e comentários.
+ * Recursos sociais: seguir pessoas e artistas, amigos, votos Útil/Não útil e
+ * Concordo/Discordo e comentários.
+ * Seguir (RF24 e RF25) já usa a API: com o servidor ligado, a "rede" vem do banco.
+ * Votos e comentários a API ainda não tem.
  * Por enquanto ficam salvos no navegador (localStorage). Quando o back-end tiver
  * esses endpoints, basta trocar as funções deste arquivo por chamadas à API.
  * O @, a foto e os gêneros já ficam no banco: vêm da sessão (usuario) e só caem
@@ -122,13 +125,53 @@ export function SocialProvider({ children }) {
     [estado.perfis, eu, perfil],
   );
 
-  /* ----- seguir pessoas, amigos ----- */
-  const segue = useCallback((pessoaId) => Boolean(eu && estado.seguindo[eu]?.[pessoaId]), [estado.seguindo, eu]);
+  /* ----- rede vinda do banco (conta da API) ----- */
+  // null = ainda carregando ou sem servidor: aí vale o que está salvo no navegador
+  const [rede, setRede] = useState(null);
+  const usaApi = Boolean(usuario && !usuario.origem);
+  const usuarioId = usuario?.id;
 
-  /** Só a conta de demonstração tem seguidores de exemplo. */
+  useEffect(() => {
+    setRede(null);
+    if (!usaApi) return undefined;
+    let ativo = true;
+    dados
+      .buscarRede(usuarioId)
+      .then((r) => {
+        if (!ativo || !r) return;
+        const ids = (lista) => new Set(lista.map((item) => Number(item.id)));
+        setRede({ seguindo: ids(r.seguindo), seguidores: ids(r.seguidores), artistas: ids(r.artistas) });
+      })
+      .catch(() => {});
+    return () => {
+      ativo = false;
+    };
+  }, [usaApi, usuarioId]);
+
+  /** Liga ou desliga um id em rede.seguindo / rede.artistas. */
+  const marcarNaRede = useCallback((campo, id, ligado) => {
+    setRede((r) => {
+      if (!r) return r;
+      const conjunto = new Set(r[campo]);
+      if (ligado) conjunto.add(Number(id));
+      else conjunto.delete(Number(id));
+      return { ...r, [campo]: conjunto };
+    });
+  }, []);
+
+  /* ----- seguir pessoas, amigos ----- */
+  const segue = useCallback(
+    (pessoaId) => (rede ? rede.seguindo.has(Number(pessoaId)) : Boolean(eu && estado.seguindo[eu]?.[pessoaId])),
+    [rede, estado.seguindo, eu],
+  );
+
+  /** Com o banco, vem de quem me segue de verdade. Sem servidor, só a conta de demonstração tem seguidores. */
   const meSegue = useCallback(
-    (pessoaId) => usuario?.origem === 'exemplo' && Boolean(buscarUsuarioExemplo(pessoaId)?.segueVoce),
-    [usuario],
+    (pessoaId) =>
+      rede
+        ? rede.seguidores.has(Number(pessoaId))
+        : usuario?.origem === 'exemplo' && Boolean(buscarUsuarioExemplo(pessoaId)?.segueVoce),
+    [rede, usuario],
   );
 
   const ehAmigo = useCallback(
@@ -136,9 +179,21 @@ export function SocialProvider({ children }) {
     [usuario, segue, meSegue],
   );
 
+  /** Devolve uma Promise: com a API, a tela muda na hora e volta atrás se o servidor recusar. */
   const alternarSeguir = useCallback(
-    (pessoaId) => {
+    async (pessoaId) => {
       if (!eu) return;
+      if (rede) {
+        const seguir = !rede.seguindo.has(Number(pessoaId));
+        marcarNaRede('seguindo', pessoaId, seguir);
+        try {
+          await dados.seguirUsuario(pessoaId, seguir);
+        } catch (erro) {
+          marcarNaRede('seguindo', pessoaId, !seguir);
+          throw erro;
+        }
+        return;
+      }
       atualizar((s) => {
         s.seguindo[eu] = s.seguindo[eu] || {};
         if (s.seguindo[eu][pessoaId]) delete s.seguindo[eu][pessoaId];
@@ -146,26 +201,60 @@ export function SocialProvider({ children }) {
         return s;
       });
     },
-    [eu, atualizar],
+    [eu, rede, marcarNaRede, atualizar],
   );
 
-  const totalSeguindo = eu ? Object.keys(estado.seguindo[eu] || {}).length + Object.keys(estado.seguindoArtistas[eu] || {}).length : 0;
+  const totalSeguindo = !eu
+    ? 0
+    : rede
+      ? rede.seguindo.size + rede.artistas.size
+      : Object.keys(estado.seguindo[eu] || {}).length + Object.keys(estado.seguindoArtistas[eu] || {}).length;
 
   /* ----- seguir artistas ----- */
   const segueArtista = useCallback(
-    (artistaId) => Boolean(eu && estado.seguindoArtistas[eu]?.[artistaId]),
-    [estado.seguindoArtistas, eu],
+    (artistaId) => (rede ? rede.artistas.has(Number(artistaId)) : Boolean(eu && estado.seguindoArtistas[eu]?.[artistaId])),
+    [rede, estado.seguindoArtistas, eu],
   );
 
-  const definirArtistasSeguidos = useCallback(
-    (ids) => {
+  const alternarSeguirArtista = useCallback(
+    async (artistaId) => {
       if (!eu) return;
+      if (rede) {
+        const seguir = !rede.artistas.has(Number(artistaId));
+        marcarNaRede('artistas', artistaId, seguir);
+        try {
+          await dados.seguirArtista(artistaId, seguir);
+        } catch (erro) {
+          marcarNaRede('artistas', artistaId, !seguir);
+          throw erro;
+        }
+        return;
+      }
+      atualizar((s) => {
+        s.seguindoArtistas[eu] = s.seguindoArtistas[eu] || {};
+        if (s.seguindoArtistas[eu][artistaId]) delete s.seguindoArtistas[eu][artistaId];
+        else s.seguindoArtistas[eu][artistaId] = true;
+        return s;
+      });
+    },
+    [eu, rede, marcarNaRede, atualizar],
+  );
+
+  /** Onboarding: segue os artistas escolhidos (na API, um POST por artista). */
+  const definirArtistasSeguidos = useCallback(
+    async (ids) => {
+      if (!eu) return;
+      if (usaApi) {
+        await Promise.all(ids.map((id) => dados.seguirArtista(id, true)));
+        ids.forEach((id) => marcarNaRede('artistas', id, true));
+        return;
+      }
       atualizar((s) => {
         s.seguindoArtistas[eu] = Object.fromEntries(ids.map((id) => [id, true]));
         return s;
       });
     },
-    [eu, atualizar],
+    [eu, usaApi, marcarNaRede, atualizar],
   );
 
   /* ----- votos ----- */
@@ -304,6 +393,7 @@ export function SocialProvider({ children }) {
     alternarSeguir,
     totalSeguindo,
     segueArtista,
+    alternarSeguirArtista,
     definirArtistasSeguidos,
     votoDe,
     votar,

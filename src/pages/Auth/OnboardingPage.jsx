@@ -1,12 +1,12 @@
 import { Camera, Check } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AuthLayout } from '../../components/AuthLayout/AuthLayout';
 import { Avatar } from '../../components/Avatar/Avatar';
 import { Capa } from '../../components/Capa/Capa';
 import { useAuth } from '../../context/AuthContext';
 import { sugerirUsername, useSocial } from '../../context/SocialContext';
 import { useUi } from '../../context/UiContext';
-import { ARTISTAS_SUGERIDOS, GENEROS, buscarArtistaExemplo } from '../../data/exemplo';
+import { GENEROS } from '../../data/exemplo';
 import * as dados from '../../services/dados';
 import { reduzirFoto } from '../../utils/foto';
 import styles from './Auth.module.css';
@@ -46,6 +46,19 @@ export function OnboardingPage({ navegar }) {
   const [generos, setGeneros] = useState(perfil?.generos || []);
   const [artistas, setArtistas] = useState([]);
   const [salvando, setSalvando] = useState(false);
+  const [sugeridos, setSugeridos] = useState([]);
+
+  // Com o servidor, artistas que existem no banco (para o POST /artistas/{id}/seguir funcionar)
+  useEffect(() => {
+    let ativo = true;
+    dados
+      .listarArtistasParaSeguir()
+      .then((lista) => ativo && setSugeridos(lista))
+      .catch(() => {});
+    return () => {
+      ativo = false;
+    };
+  }, []);
 
   if (!usuario) return null;
 
@@ -81,6 +94,7 @@ export function OnboardingPage({ navegar }) {
       // Foto, @, bio e gêneros vão para o banco, para os outros verem no perfil
       const salvo = await dados.atualizarPerfil(usuario, { foto, username, bio: bio.trim(), generos });
       atualizarSessao({ ...usuario, ...salvo });
+      if (artistas.length) await definirArtistasSeguidos(artistas);
     } catch (err) {
       setSalvando(false);
       // Ex.: 409 quando outra pessoa já usa este @
@@ -88,7 +102,6 @@ export function OnboardingPage({ navegar }) {
       if (err.status === 409 || err.status === 400) setPasso(1);
       return;
     }
-    definirArtistasSeguidos(artistas);
     salvarPerfil({ foto, username, bio: bio.trim(), generos, onboardingConcluido: true });
     navegar('inicio');
     avisar(`Tudo pronto, ${usuario.nome.split(' ')[0]}!`);
@@ -193,7 +206,7 @@ export function OnboardingPage({ navegar }) {
           </p>
 
           <div className={styles.artistas}>
-            {ARTISTAS_SUGERIDOS.map(buscarArtistaExemplo).map((a) => {
+            {sugeridos.map((a) => {
               const selecionado = artistas.includes(a.id);
               return (
                 <button
@@ -204,7 +217,7 @@ export function OnboardingPage({ navegar }) {
                   onClick={() => alternar(artistas, setArtistas, a.id)}
                 >
                   <span className={styles.artistaCapa}>
-                    <Capa cor={a.cor} redonda />
+                    <Capa url={a.fotoUrl} cor={a.cor} alt="" redonda />
                     {selecionado && (
                       <span className={styles.artistaMarca}>
                         <Check size={14} strokeWidth={3} />

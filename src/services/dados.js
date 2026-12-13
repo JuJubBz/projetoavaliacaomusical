@@ -9,7 +9,7 @@
  */
 import { api, definirToken } from './api';
 import { nomePublico } from '../utils/formatar';
-import { ARTISTAS, AVALIACOES, CONTA_DEMO, OBRAS, USUARIOS } from '../data/exemplo';
+import { ARTISTAS, ARTISTAS_SUGERIDOS, AVALIACOES, CONTA_DEMO, OBRAS, USUARIOS } from '../data/exemplo';
 
 const CHAVE_ALTERACOES = 'riffreview_exemplo_alteracoes';
 const CHAVE_CONTAS = 'riffreview_contas_locais';
@@ -404,6 +404,46 @@ export function listarUsuariosCadastrados() {
   return comReserva(
     async () => ((await api.listarUsuarios()) || []).map(normalizarUsuario),
     async () => [perfilLocal(USUARIOS[0].id), ...lerContasLocais().map((c) => perfilLocal(c.id))].filter(Boolean),
+  );
+}
+
+/* ---------- seguir pessoas e artistas (RF24 e RF25) ---------- */
+
+/**
+ * Quem a pessoa segue, quem a segue e os artistas que ela segue, direto do banco.
+ * Sem servidor devolve null: aí o SocialContext usa o que está salvo no navegador.
+ */
+export function buscarRede(usuarioId) {
+  return comReserva(
+    async () => {
+      const rede = await api.buscarRede(usuarioId);
+      return {
+        seguindo: (rede?.seguindo || []).map(normalizarUsuario),
+        seguidores: (rede?.seguidores || []).map(normalizarUsuario),
+        artistas: rede?.artistas || [],
+      };
+    },
+    async () => null,
+  );
+}
+
+/** seguir: true segue, false deixa de seguir. */
+export function seguirUsuario(id, seguir) {
+  return seguir ? api.seguirUsuario(id) : api.deixarDeSeguirUsuario(id);
+}
+
+export function seguirArtista(id, seguir) {
+  return seguir ? api.seguirArtista(id) : api.deixarDeSeguirArtista(id);
+}
+
+/** Artistas do passo 3 do onboarding: os mais avaliados do banco, ou os de exemplo sem servidor. */
+export function listarArtistasParaSeguir(limite = 8) {
+  return comReserva(
+    async () =>
+      ((await api.listarArtistas()) || [])
+        .sort((a, b) => (b.totalAvaliacoes || 0) - (a.totalAvaliacoes || 0))
+        .slice(0, limite),
+    async () => ARTISTAS_SUGERIDOS.map((id) => ARTISTAS.find((a) => a.id === id)).filter(Boolean),
   );
 }
 
