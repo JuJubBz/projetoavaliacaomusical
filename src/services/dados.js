@@ -242,11 +242,41 @@ function erroCredenciais() {
   return erro;
 }
 
+/* ---------- usuário: formato da API <-> formato das telas ---------- */
+
+/** "Rock,MPB" → ['Rock', 'MPB']. Listas (dados de exemplo) passam direto. */
+export function lerGeneros(valor) {
+  if (Array.isArray(valor)) return valor;
+  return (valor || '').split(',').map((g) => g.trim()).filter(Boolean);
+}
+
+/**
+ * A API guarda nomeUsuario, fotoUrl e generos (texto). As telas usam username, foto e generos (lista).
+ * Só preenche o campo quando a API mandou, para não apagar o que já estava na sessão.
+ */
+export function normalizarUsuario(u) {
+  if (!u || u.origem) return u;
+  const saida = { ...u };
+  if (u.nomeUsuario !== undefined) saida.username = u.nomeUsuario || null;
+  if (u.fotoUrl !== undefined) saida.foto = u.fotoUrl || null;
+  if (u.generos !== undefined) saida.generos = lerGeneros(u.generos);
+  return saida;
+}
+
+/** Caminho inverso, para o PUT /api/usuarios. Foto null vira "" (o back-end entende como remover). */
+function camposParaApi({ username, foto, generos, ...resto }) {
+  const saida = { ...resto };
+  if (username !== undefined) saida.nomeUsuario = username;
+  if (foto !== undefined) saida.fotoUrl = foto || '';
+  if (generos !== undefined) saida.generos = lerGeneros(generos).join(',');
+  return saida;
+}
+
 /** Faz login na API, guarda o token JWT e devolve os dados do usuário. */
 async function entrarNaApi(email, senha) {
   const resposta = await api.login({ email, senha });
   definirToken(resposta.token);
-  return resposta.usuario;
+  return normalizarUsuario(resposta.usuario);
 }
 
 export function entrar(email, senha) {
@@ -316,7 +346,7 @@ function perfilLocal(id) {
 
 export function buscarPerfil(id) {
   return comReserva(
-    () => api.buscarUsuarioPorId(id),
+    async () => normalizarUsuario(await api.buscarUsuarioPorId(id)),
     async () => {
       const perfil = perfilLocal(id);
       if (!perfil) {
@@ -332,7 +362,7 @@ export function buscarPerfil(id) {
 /** Dados completos do próprio usuário (com e-mail e nome do cadastro), para Configurações. */
 export function buscarMeuPerfil(usuario) {
   return comReserva(
-    () => api.buscarMeuPerfil(),
+    async () => normalizarUsuario(await api.buscarMeuPerfil()),
     async () => perfilLocal(usuario.id) || usuario,
   );
 }
@@ -345,15 +375,15 @@ export function listarAvaliacoesDoAutor(autorId) {
 }
 
 /**
- * Salva os dados do perfil. Campos: nome (do cadastro), nomeExibicao (público), bio
- * e os favoritos, guardados como listas de ids ("12,15,7") nas colunas que já existiam.
+ * Salva os dados do perfil. Campos: nome (do cadastro), nomeExibicao (público), bio,
+ * username, foto, generos (lista) e os favoritos, guardados como listas de ids ("12,15,7").
  */
 export function atualizarPerfil(usuario, campos) {
   return comReserva(
     async () => {
       // Parte dos dados completos (/me): o perfil público não traz o nome do cadastro
       const atual = await api.buscarMeuPerfil();
-      return api.atualizarUsuario({ ...atual, ...campos, id: usuario.id });
+      return normalizarUsuario(await api.atualizarUsuario({ ...atual, ...camposParaApi(campos), id: usuario.id }));
     },
     async () => {
       const salvos = lerPerfisLocais();
@@ -372,7 +402,7 @@ export function atualizarPerfil(usuario, campos) {
  */
 export function listarUsuariosCadastrados() {
   return comReserva(
-    () => api.listarUsuarios(),
+    async () => ((await api.listarUsuarios()) || []).map(normalizarUsuario),
     async () => [perfilLocal(USUARIOS[0].id), ...lerContasLocais().map((c) => perfilLocal(c.id))].filter(Boolean),
   );
 }

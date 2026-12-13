@@ -40,12 +40,14 @@ public class BuscaService implements BuscaIService {
             return new BuscaResponseDTO(List.of(), List.of(), List.of());
         }
 
-        // Procura só pelo nome público, para a busca não revelar o nome do cadastro de quem usa outro nome
+        // Procura pelo nome público e pelo @, para a busca não revelar o nome do cadastro de quem usa outro nome
         String qMinusculo = q.toLowerCase();
+        String qSemArroba = qMinusculo.startsWith("@") ? qMinusculo.substring(1) : qMinusculo;
         List<UsuarioPublicoDTO> usuarios = usuarioMapper.toPublicoList(
-                usuarioRepository.findByNomeContainingIgnoreCaseOrNomeExibicaoContainingIgnoreCase(q, q)
+                usuarioRepository.buscarCandidatos(qSemArroba)
                         .stream()
-                        .filter(u -> u.getNomePublico() != null && u.getNomePublico().toLowerCase().contains(qMinusculo))
+                        .filter(u -> (u.getNomePublico() != null && u.getNomePublico().toLowerCase().contains(qMinusculo))
+                                || (u.getNomeUsuario() != null && u.getNomeUsuario().contains(qSemArroba)))
                         .toList());
 
         List<ArtistaResponseDTO> artistas = artistaRepository

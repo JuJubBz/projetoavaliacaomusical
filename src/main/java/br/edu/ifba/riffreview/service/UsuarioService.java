@@ -8,6 +8,7 @@ import br.edu.ifba.riffreview.dto.UsuarioUpdateRequestDTO;
 import br.edu.ifba.riffreview.entity.Usuario;
 import br.edu.ifba.riffreview.exception.RecursoNaoEncontradoException;
 import br.edu.ifba.riffreview.exception.AcessoNegadoException;
+import br.edu.ifba.riffreview.exception.ConflitoException;
 import br.edu.ifba.riffreview.exception.RegraNegocioException;
 import br.edu.ifba.riffreview.mapper.UsuarioMapper;
 import br.edu.ifba.riffreview.repository.UsuarioRepository;
@@ -17,8 +18,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
+import java.text.Normalizer;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * Regras de negocio de usuarios, autenticacao com BCrypt (RNF07),
@@ -31,6 +34,7 @@ public class UsuarioService implements UsuarioIService {
     private static final String VERSAO_TERMOS_ATUAL = "1.0";
     private static final int MAX_TENTATIVAS_LOGIN = 5;
     private static final int MINUTOS_BLOQUEIO = 15;
+    private static final Pattern NOME_USUARIO_VALIDO = Pattern.compile("^[a-z0-9_.]{3,20}$");
 
     private final UsuarioRepository usuarioRepository;
     private final UsuarioMapper usuarioMapper;
@@ -78,6 +82,7 @@ public class UsuarioService implements UsuarioIService {
         novo.setNome(dto.nome().trim());
         novo.setEmail(emailNormalizado);
         novo.setSenhaHash(passwordEncoder.encode(dto.senha()));
+        novo.setNomeUsuario(gerarNomeUsuarioUnico(dto.nome()));
         novo.setBio(limparTexto(dto.bio()));
         novo.setArtistasFavoritos(limparTexto(dto.artistasFavoritos()));
         novo.setAlbunsFavoritos(limparTexto(dto.albunsFavoritos()));
@@ -144,12 +149,63 @@ public class UsuarioService implements UsuarioIService {
         if (dto.nomeExibicao() != null) {
             existente.setNomeExibicao(limparTexto(dto.nomeExibicao()));
         }
+        if (dto.nomeUsuario() != null) {
+            existente.setNomeUsuario(validarNomeUsuario(dto.nomeUsuario(), existente.getId()));
+        }
+        if (dto.fotoUrl() != null) {
+            existente.setFotoUrl(validarFoto(dto.fotoUrl()));
+        }
+        if (dto.generos() != null) {
+            existente.setGeneros(limparTexto(dto.generos()));
+        }
         existente.setBio(limparTexto(dto.bio()));
         existente.setArtistasFavoritos(limparTexto(dto.artistasFavoritos()));
         existente.setAlbunsFavoritos(limparTexto(dto.albunsFavoritos()));
         existente.setMusicasFavoritas(limparTexto(dto.musicasFavoritas()));
 
         return usuarioMapper.toResponse(usuarioRepository.save(existente));
+    }
+
+    /** "Júlia Freitas" → "juliafreitas". Completa com "user" se sobrar pouco e corta em 20 caracteres. */
+    static String sugerirNomeUsuario(String nome) {
+        String base = Normalizer.normalize(nome == null ? "" : nome, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .replaceAll("[^a-z0-9]", "");
+        if (base.length() < 3) base = (base + "user").substring(0, Math.min(base.length() + 4, 20));
+        return base.length() > 20 ? base.substring(0, 20) : base;
+    }
+
+    /** Se o nome já existe, tenta juliafreitas2, juliafreitas3... */
+    private String gerarNomeUsuarioUnico(String nome) {
+        String base = sugerirNomeUsuario(nome);
+        String candidato = base;
+        for (int n = 2; usuarioRepository.existsByNomeUsuario(candidato); n++) {
+            String sufixo = String.valueOf(n);
+            candidato = base.substring(0, Math.min(base.length(), 20 - sufixo.length())) + sufixo;
+        }
+        return candidato;
+    }
+
+    private String validarNomeUsuario(String valor, Long usuarioId) {
+        String nomeUsuario = valor.trim().toLowerCase();
+        if (!NOME_USUARIO_VALIDO.matcher(nomeUsuario).matches()) {
+            throw new RegraNegocioException("O nome de usuário deve ter de 3 a 20 letras minúsculas, números, ponto ou _.");
+        }
+        if (usuarioRepository.existsByNomeUsuarioAndIdNot(nomeUsuario, usuarioId)) {
+            throw new ConflitoException("Este nome de usuário já está em uso.");
+        }
+        return nomeUsuario;
+    }
+
+    /** Vazio remove a foto. Aceita só link http(s) ou imagem em data URL. */
+    private String validarFoto(String valor) {
+        String foto = valor.trim();
+        if (foto.isEmpty()) return null;
+        if (!foto.startsWith("data:image/") && !foto.startsWith("https://") && !foto.startsWith("http://")) {
+            throw new RegraNegocioException("A foto precisa ser uma imagem.");
+        }
+        return foto;
     }
 
     private void validarPoliticaSenha(String senha) {

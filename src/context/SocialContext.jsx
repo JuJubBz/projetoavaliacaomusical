@@ -5,9 +5,11 @@ import { useAuth } from './AuthContext';
 
 /**
  * Recursos sociais que a API ainda não tem: seguir pessoas e artistas, amigos,
- * votos Útil/Não útil e Concordo/Discordo, comentários e o perfil do onboarding.
+ * votos Útil/Não útil e Concordo/Discordo e comentários.
  * Por enquanto ficam salvos no navegador (localStorage). Quando o back-end tiver
  * esses endpoints, basta trocar as funções deste arquivo por chamadas à API.
+ * O @, a foto e os gêneros já ficam no banco: vêm da sessão (usuario) e só caem
+ * no que está salvo aqui quando a API não mandou (modo de exemplo ou sessão antiga).
  */
 
 const CHAVE = 'riffreview_social_v1';
@@ -86,7 +88,15 @@ export function SocialProvider({ children }) {
   const atualizar = useCallback((fn) => setEstado((anterior) => fn(structuredClone(anterior))), []);
 
   /* ----- perfil e onboarding ----- */
-  const perfil = useMemo(() => (eu ? estado.perfis[eu] || null : null), [estado.perfis, eu]);
+  const perfil = useMemo(() => {
+    if (!eu) return null;
+    const local = estado.perfis[eu] || {};
+    const doServidor = {};
+    ['username', 'foto', 'generos'].forEach((campo) => {
+      if (usuario[campo] !== undefined) doServidor[campo] = usuario[campo];
+    });
+    return { ...local, ...doServidor };
+  }, [estado.perfis, eu, usuario]);
 
   /** usuarioAlvo: usado logo após o cadastro, quando o contexto ainda não trocou de usuário. */
   const salvarPerfil = useCallback(

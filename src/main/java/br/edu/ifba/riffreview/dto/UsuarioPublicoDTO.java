@@ -11,5 +11,8 @@ public record UsuarioPublicoDTO(
         String bio,
         String artistasFavoritos,
         String albunsFavoritos,
-        String musicasFavoritas) {
+        String musicasFavoritas,
+        String nomeUsuario,
+        String fotoUrl,
+        String generos) {
 }

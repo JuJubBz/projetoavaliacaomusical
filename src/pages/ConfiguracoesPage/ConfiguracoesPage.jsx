@@ -8,6 +8,7 @@ import { useTema } from '../../context/TemaContext';
 import { useUi } from '../../context/UiContext';
 import { GENEROS } from '../../data/exemplo';
 import * as dados from '../../services/dados';
+import { reduzirFoto } from '../../utils/foto';
 import { nomePublico } from '../../utils/formatar';
 import styles from './ConfiguracoesPage.module.css';
 
@@ -97,16 +98,16 @@ function SecaoPerfil({ usuario, atualizarSessao, navegar }) {
     };
   }, [usuario]);
 
-  // Monta o formulário com o que veio do servidor e com o que está salvo no navegador
+  // Monta o formulário com o que veio do servidor; o que está no navegador só completa o que faltar
   useEffect(() => {
     if (!carregado) return;
     setForm({
       nome: carregado.nome || '',
       nomeExibicao: nomePublico(carregado),
-      username: perfil?.username || sugerirUsername(carregado.nome),
+      username: carregado.username || perfil?.username || sugerirUsername(carregado.nome),
       bio: carregado.bio || perfil?.bio || '',
-      generos: perfil?.generos || [],
-      foto: perfil?.foto || null,
+      generos: carregado.generos?.length ? carregado.generos : perfil?.generos || [],
+      foto: carregado.foto !== undefined ? carregado.foto : perfil?.foto || null,
     });
   }, [carregado, perfil]);
 
@@ -129,9 +130,9 @@ function SecaoPerfil({ usuario, atualizarSessao, navegar }) {
       avisar('Escolha uma imagem JPG ou PNG de até 2 MB.', { tipo: 'erro' });
       return;
     }
-    const leitor = new FileReader();
-    leitor.onload = () => mudar('foto', leitor.result);
-    leitor.readAsDataURL(arquivo);
+    reduzirFoto(arquivo)
+      .then((foto) => mudar('foto', foto))
+      .catch((err) => avisar(err.message, { tipo: 'erro' }));
   };
 
   const salvar = async (e) => {
@@ -142,9 +143,18 @@ function SecaoPerfil({ usuario, atualizarSessao, navegar }) {
       const nome = form.nome.trim();
       // Se o nome público for igual ao do cadastro, não precisa guardar duas vezes
       const nomeExibicao = form.nomeExibicao.trim() === nome ? '' : form.nomeExibicao.trim();
-      const salvo = await dados.atualizarPerfil(usuario, { nome, nomeExibicao, bio: form.bio.trim() });
+      const campos = { nome, nomeExibicao, bio: form.bio.trim(), username: form.username, foto: form.foto, generos: form.generos };
+      const salvo = await dados.atualizarPerfil(usuario, campos);
+      // Cópia no navegador para o modo de exemplo (sem servidor)
       salvarPerfil({ foto: form.foto, username: form.username, generos: form.generos, bio: form.bio.trim() });
-      atualizarSessao({ ...usuario, nome: salvo?.nome ?? nome, nomeExibicao: salvo?.nomeExibicao ?? nomeExibicao });
+      atualizarSessao({
+        ...usuario,
+        nome: salvo?.nome ?? nome,
+        nomeExibicao: salvo?.nomeExibicao ?? nomeExibicao,
+        username: salvo?.username ?? form.username,
+        foto: salvo?.foto !== undefined ? salvo.foto : form.foto,
+        generos: salvo?.generos ?? form.generos,
+      });
       setCarregado(salvo || carregado);
       avisar('Perfil salvo');
     } catch (err) {

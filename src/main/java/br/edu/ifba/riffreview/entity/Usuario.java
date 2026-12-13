@@ -33,8 +33,20 @@ public class Usuario {
     @Column(name = "nome_exibicao", length = 60)
     private String nomeExibicao;
 
+    /** @ do perfil (ex.: "jubez"). Único; gerado no cadastro a partir do nome e editável depois. */
+    @Column(name = "nome_usuario", unique = true, length = 20)
+    private String nomeUsuario;
+
+    /** Foto de perfil: link de imagem ou imagem pequena em data URL (o front reduz para 256 px). */
+    @Column(name = "foto_url", columnDefinition = "TEXT")
+    private String fotoUrl;
+
     @Column(length = 400)
     private String bio;
+
+    /** Gêneros preferidos separados por vírgula (ex.: "Rock,MPB"). */
+    @Column(length = 300)
+    private String generos;
 
     @Column(name = "artistas_favoritos", length = 300)
     private String artistasFavoritos;

@@ -8,6 +8,7 @@ import { sugerirUsername, useSocial } from '../../context/SocialContext';
 import { useUi } from '../../context/UiContext';
 import { ARTISTAS_SUGERIDOS, GENEROS, buscarArtistaExemplo } from '../../data/exemplo';
 import * as dados from '../../services/dados';
+import { reduzirFoto } from '../../utils/foto';
 import styles from './Auth.module.css';
 
 const USERNAME_VALIDO = /^[a-z0-9_.]{3,20}$/;
@@ -33,7 +34,7 @@ function Progresso({ passo }) {
  * 2. foto e nome de usuário · 3. bio e gêneros · 4. artistas para seguir (mínimo 3, recomendado).
  */
 export function OnboardingPage({ navegar }) {
-  const { usuario } = useAuth();
+  const { usuario, atualizarSessao } = useAuth();
   const { perfil, salvarPerfil, usernameDisponivel, definirArtistasSeguidos } = useSocial();
   const { avisar } = useUi();
   const inputFoto = useRef(null);
@@ -44,6 +45,7 @@ export function OnboardingPage({ navegar }) {
   const [bio, setBio] = useState(perfil?.bio || '');
   const [generos, setGeneros] = useState(perfil?.generos || []);
   const [artistas, setArtistas] = useState([]);
+  const [salvando, setSalvando] = useState(false);
 
   if (!usuario) return null;
 
@@ -64,19 +66,30 @@ export function OnboardingPage({ navegar }) {
       avisar('A foto precisa ter até 2 MB.', { tipo: 'erro' });
       return;
     }
-    const leitor = new FileReader();
-    leitor.onload = () => setFoto(leitor.result);
-    leitor.readAsDataURL(arquivo);
+    reduzirFoto(arquivo)
+      .then(setFoto)
+      .catch((err) => avisar(err.message, { tipo: 'erro' }));
   };
 
   const alternar = (lista, setLista, item) =>
     setLista(lista.includes(item) ? lista.filter((x) => x !== item) : [...lista, item]);
 
-  const concluir = () => {
+  const concluir = async () => {
+    if (salvando) return;
+    setSalvando(true);
+    try {
+      // Foto, @, bio e gêneros vão para o banco, para os outros verem no perfil
+      const salvo = await dados.atualizarPerfil(usuario, { foto, username, bio: bio.trim(), generos });
+      atualizarSessao({ ...usuario, ...salvo });
+    } catch (err) {
+      setSalvando(false);
+      // Ex.: 409 quando outra pessoa já usa este @
+      avisar(err.message || 'Não deu para salvar o perfil. Tente de novo.', { tipo: 'erro' });
+      if (err.status === 409 || err.status === 400) setPasso(1);
+      return;
+    }
     definirArtistasSeguidos(artistas);
     salvarPerfil({ foto, username, bio: bio.trim(), generos, onboardingConcluido: true });
-    // A bio também vai para o banco, para os outros verem no perfil
-    if (bio.trim()) dados.atualizarPerfil(usuario, { bio: bio.trim() }).catch(() => {});
     navegar('inicio');
     avisar(`Tudo pronto, ${usuario.nome.split(' ')[0]}!`);
   };
@@ -241,9 +254,9 @@ export function OnboardingPage({ navegar }) {
               type="button"
               className="btn btn-primary"
               onClick={concluir}
-              disabled={artistas.length < MINIMO_ARTISTAS}
+              disabled={artistas.length < MINIMO_ARTISTAS || salvando}
             >
-              Concluir
+              {salvando ? 'Salvando...' : 'Concluir'}
             </button>
           </div>
         )}

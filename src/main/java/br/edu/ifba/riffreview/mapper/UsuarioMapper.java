@@ -22,7 +22,10 @@ public class UsuarioMapper {
                 u.getMusicasFavoritas(),
                 u.getTermosAceitosEm(),
                 u.getVersaoTermosAceitos(),
-                u.getNomeExibicao()
+                u.getNomeExibicao(),
+                u.getNomeUsuario(),
+                u.getFotoUrl(),
+                u.getGeneros()
         );
     }
 
@@ -39,7 +42,10 @@ public class UsuarioMapper {
                 u.getBio(),
                 u.getArtistasFavoritos(),
                 u.getAlbunsFavoritos(),
-                u.getMusicasFavoritas()
+                u.getMusicasFavoritas(),
+                u.getNomeUsuario(),
+                u.getFotoUrl(),
+                u.getGeneros()
         );
     }
 
