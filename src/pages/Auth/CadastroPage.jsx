@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { AuthLayout } from '../../components/AuthLayout/AuthLayout';
 import { useAuth } from '../../context/AuthContext';
 import { sugerirUsername, useSocial } from '../../context/SocialContext';
-import { useUi } from '../../context/UiContext';
 import { CampoSenha } from './CampoSenha';
 import styles from './Auth.module.css';
 
@@ -21,7 +20,6 @@ function validar({ nome, email, senha, aceitou }) {
 export function CadastroPage({ navegar }) {
   const { cadastrar } = useAuth();
   const { salvarPerfil } = useSocial();
-  const { avisar } = useUi();
   const [form, setForm] = useState({ nome: '', email: '', senha: '', aceitou: false });
   const [erros, setErros] = useState({});
   const [tentou, setTentou] = useState(false);
@@ -117,11 +115,16 @@ export function CadastroPage({ navegar }) {
               aria-invalid={Boolean(erros.aceitou)}
             />
             <span>
+              {/* Abre em outra aba para não perder o que já foi digitado */}
               Li e aceito os{' '}
-              <button type="button" className={styles.linkVerde} onClick={() => avisar('Os termos chegam na próxima etapa.')}>
+              <a href="?pagina=termos" target="_blank" rel="noopener noreferrer" className={styles.linkVerde}>
                 Termos de uso
-              </button>{' '}
-              e a Política de privacidade.
+              </a>{' '}
+              e a{' '}
+              <a href="?pagina=termos&secao=privacidade" target="_blank" rel="noopener noreferrer" className={styles.linkVerde}>
+                Política de privacidade
+              </a>
+              .
             </span>
           </label>
           {erros.aceitou && <span className={styles.erro}>{erros.aceitou}</span>}

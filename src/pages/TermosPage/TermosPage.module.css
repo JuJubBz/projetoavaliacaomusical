@@ -1,0 +1,148 @@
+.pagina {
+  max-width: 760px;
+  margin: 0 auto;
+  padding-bottom: 48px;
+}
+
+.topo h1 {
+  margin: 0 0 4px;
+  font-family: var(--fonte-titulo);
+  font-size: 32px;
+}
+
+.versao {
+  margin: 0 0 20px;
+  color: var(--neutro-texto-2);
+  font-size: 14px;
+}
+
+.abas {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.aba {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--neutro-borda);
+  border-radius: var(--radius-full);
+  background: var(--neutro-branco);
+  color: var(--neutro-preto);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.abaAtiva {
+  background: var(--verde-100);
+  border-color: var(--verde-100);
+  color: var(--verde-texto);
+  font-weight: 600;
+}
+
+.texto {
+  padding: 28px 32px;
+  border: 1px solid var(--neutro-borda);
+  border-radius: var(--radius-lg);
+  background: var(--neutro-branco);
+  color: var(--neutro-preto);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.texto h2 {
+  margin: 28px 0 8px;
+  font-family: var(--fonte-titulo);
+  font-size: 19px;
+}
+
+.texto p,
+.texto ul {
+  margin: 0 0 12px;
+}
+
+.texto ul {
+  padding-left: 20px;
+}
+
+.texto li + li {
+  margin-top: 4px;
+}
+
+.tabela {
+  width: 100%;
+  margin: 4px 0 12px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.tabela th,
+.tabela td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--neutro-borda);
+  text-align: left;
+  vertical-align: top;
+}
+
+.tabela th {
+  background: var(--neutro-fundo);
+  font-weight: 600;
+}
+
+.rodape {
+  margin-top: 28px !important;
+  padding-top: 16px;
+  border-top: 1px solid var(--neutro-borda);
+  color: var(--neutro-texto-2);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--verde-link);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .topo h1 {
+    font-size: 26px;
+  }
+
+  .texto {
+    padding: 20px 18px;
+  }
+
+  /* Tabela vira blocos empilhados no celular */
+  .tabela thead {
+    display: none;
+  }
+
+  .tabela tr {
+    display: block;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--neutro-borda);
+  }
+
+  .tabela td {
+    display: block;
+    padding: 2px 0;
+    border: 0;
+  }
+
+  .tabela td:first-child {
+    font-weight: 600;
+  }
+
+  .tabela td[data-rotulo]::before {
+    content: attr(data-rotulo) ': ';
+    color: var(--neutro-texto-2);
+  }
+}

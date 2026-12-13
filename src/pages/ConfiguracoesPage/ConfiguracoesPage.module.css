@@ -361,3 +361,19 @@
 .mini_sistema .miniGrade span:nth-child(n + 4) {
   background: #1b1b1a;
 }
+
+.linksTermos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.linkTermo {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--verde-link);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+}

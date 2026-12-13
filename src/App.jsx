@@ -17,6 +17,7 @@ import { ExplorePage } from './pages/ExplorePage/ExplorePage';
 import { HomePage } from './pages/HomePage/HomePage';
 import { ProfilePage } from './pages/ProfilePage/ProfilePage';
 import { SearchPage } from './pages/SearchPage/SearchPage';
+import { TermosPage } from './pages/TermosPage/TermosPage';
 import { WorkPage } from './pages/WorkPage/WorkPage';
 import * as dados from './services/dados';
 
@@ -173,6 +174,8 @@ function RiffReviewApp() {
             versaoFeed={versaoFeed}
           />
         );
+      case 'termos':
+        return <TermosPage secao={rota.params.secao} navegar={navegar} />;
       case 'configuracoes':
         return <ConfiguracoesPage secao={rota.params.secao} navegar={navegar} />;
       case 'criar':

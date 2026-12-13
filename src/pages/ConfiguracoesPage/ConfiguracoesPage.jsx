@@ -9,6 +9,7 @@ import { useUi } from '../../context/UiContext';
 import { GENEROS } from '../../data/exemplo';
 import * as dados from '../../services/dados';
 import { reduzirFoto } from '../../utils/foto';
+import { VERSAO_TERMOS } from '../TermosPage/TermosPage';
 import { nomePublico } from '../../utils/formatar';
 import styles from './ConfiguracoesPage.module.css';
 
@@ -71,7 +72,7 @@ export function ConfiguracoesPage({ secao = 'perfil', navegar }) {
         {ativa === 'perfil' && <SecaoPerfil usuario={usuario} atualizarSessao={atualizarSessao} navegar={navegar} />}
         {ativa === 'gosto' && <SecaoGosto usuario={usuario} navegar={navegar} />}
         {ativa === 'aparencia' && <SecaoAparencia />}
-        {ativa === 'conta' && <SecaoConta usuario={usuario} />}
+        {ativa === 'conta' && <SecaoConta usuario={usuario} navegar={navegar} />}
       </section>
     </div>
   );
@@ -363,13 +364,48 @@ function SecaoAparencia() {
 
 /* ---------- Conta ---------- */
 
-function SecaoConta({ usuario }) {
+function SecaoConta({ usuario, navegar }) {
+  const [conta, setConta] = useState(usuario);
+
+  // Data e versão do aceite vêm do /me (a sessão de quem entrou antes pode não ter)
+  useEffect(() => {
+    let ativo = true;
+    dados
+      .buscarMeuPerfil(usuario)
+      .then((p) => ativo && p && setConta(p))
+      .catch(() => {});
+    return () => {
+      ativo = false;
+    };
+  }, [usuario]);
+
+  const aceiteEm = conta.termosAceitosEm ? new Date(conta.termosAceitosEm) : null;
+  const versaoAceita = conta.versaoTermosAceitos;
+
   return (
     <div className={styles.cartao}>
       <h2>Conta</h2>
       <Campo id="cfg-email" rotulo="E-mail" ajuda="Usado para entrar. Não aparece para ninguém.">
         <input id="cfg-email" value={usuario.email || ''} readOnly />
       </Campo>
+
+      <div className={styles.campo}>
+        <span className={styles.rotulo}>Termos e privacidade</span>
+        <p className={styles.descricao}>
+          {aceiteEm
+            ? `Você aceitou os Termos de uso e a Política de privacidade${versaoAceita ? ` (versão ${versaoAceita})` : ''} em ${aceiteEm.toLocaleDateString('pt-BR')}.`
+            : 'Você aceitou os Termos de uso e a Política de privacidade ao criar a conta.'}
+          {versaoAceita && versaoAceita !== VERSAO_TERMOS && ` A versão atual é a ${VERSAO_TERMOS}.`}
+        </p>
+        <div className={styles.linksTermos}>
+          <button type="button" className={styles.linkTermo} onClick={() => navegar('termos')}>
+            Ler os Termos de uso
+          </button>
+          <button type="button" className={styles.linkTermo} onClick={() => navegar('termos', { secao: 'privacidade' })}>
+            Ler a Política de privacidade
+          </button>
+        </div>
+      </div>
       <p className={styles.descricao}>Trocar senha e excluir a conta chegam na próxima etapa.</p>
     </div>
   );
