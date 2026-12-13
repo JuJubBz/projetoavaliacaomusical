@@ -114,7 +114,10 @@ export const api = {
 
   // === Usuários / Perfil Pessoal e Login (BCrypt) ===
   listarUsuarios: () => request('/usuarios'),
+  /** Perfil público (sem e-mail e sem o nome do cadastro). */
   buscarUsuarioPorId: (id) => request(`/usuarios/${id}`),
+  /** Dados completos do usuário logado. Exige token. */
+  buscarMeuPerfil: () => request('/usuarios/me'),
   cadastrarUsuario: (payload) =>
     request('/usuarios', { method: 'POST', body: JSON.stringify(payload) }),
   atualizarUsuario: (payload) =>

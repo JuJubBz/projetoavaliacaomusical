@@ -1,6 +1,7 @@
 package br.edu.ifba.riffreview.service;
 
 import br.edu.ifba.riffreview.dto.UsuarioLoginRequestDTO;
+import br.edu.ifba.riffreview.dto.UsuarioPublicoDTO;
 import br.edu.ifba.riffreview.dto.UsuarioRequestDTO;
 import br.edu.ifba.riffreview.dto.UsuarioResponseDTO;
 import br.edu.ifba.riffreview.dto.UsuarioUpdateRequestDTO;
@@ -37,16 +38,25 @@ public class UsuarioService implements UsuarioIService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<UsuarioResponseDTO> findAll() {
-        return usuarioMapper.toResponseList(usuarioRepository.findAll());
+    public List<UsuarioPublicoDTO> findAll() {
+        return usuarioMapper.toPublicoList(usuarioRepository.findAll());
     }
 
     @Override
     @Transactional(readOnly = true)
-    public UsuarioResponseDTO findById(Long id) {
-        Usuario usuario = usuarioRepository.findById(id)
+    public UsuarioPublicoDTO findById(Long id) {
+        return usuarioMapper.toPublico(buscarOuFalhar(id));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public UsuarioResponseDTO findMe(Long usuarioLogadoId) {
+        return usuarioMapper.toResponse(buscarOuFalhar(usuarioLogadoId));
+    }
+
+    private Usuario buscarOuFalhar(Long id) {
+        return usuarioRepository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado: " + id));
-        return usuarioMapper.toResponse(usuario);
     }
 
     @Override

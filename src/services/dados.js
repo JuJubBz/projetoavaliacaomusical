@@ -329,6 +329,14 @@ export function buscarPerfil(id) {
   );
 }
 
+/** Dados completos do próprio usuário (com e-mail e nome do cadastro), para Configurações. */
+export function buscarMeuPerfil(usuario) {
+  return comReserva(
+    () => api.buscarMeuPerfil(),
+    async () => perfilLocal(usuario.id) || usuario,
+  );
+}
+
 export function listarAvaliacoesDoAutor(autorId) {
   return comReserva(
     async () => normalizarLista(await api.listarAvaliacoesPorAutor(autorId)),
@@ -343,7 +351,8 @@ export function listarAvaliacoesDoAutor(autorId) {
 export function atualizarPerfil(usuario, campos) {
   return comReserva(
     async () => {
-      const atual = await api.buscarUsuarioPorId(usuario.id);
+      // Parte dos dados completos (/me): o perfil público não traz o nome do cadastro
+      const atual = await api.buscarMeuPerfil();
       return api.atualizarUsuario({ ...atual, ...campos, id: usuario.id });
     },
     async () => {

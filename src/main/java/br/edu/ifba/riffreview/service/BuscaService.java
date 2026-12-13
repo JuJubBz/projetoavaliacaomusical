@@ -3,7 +3,7 @@ package br.edu.ifba.riffreview.service;
 import br.edu.ifba.riffreview.dto.ArtistaResponseDTO;
 import br.edu.ifba.riffreview.dto.BuscaResponseDTO;
 import br.edu.ifba.riffreview.dto.ObraResponseDTO;
-import br.edu.ifba.riffreview.dto.UsuarioResponseDTO;
+import br.edu.ifba.riffreview.dto.UsuarioPublicoDTO;
 import br.edu.ifba.riffreview.mapper.ArtistaMapper;
 import br.edu.ifba.riffreview.mapper.ObraMapper;
 import br.edu.ifba.riffreview.mapper.UsuarioMapper;
@@ -40,8 +40,13 @@ public class BuscaService implements BuscaIService {
             return new BuscaResponseDTO(List.of(), List.of(), List.of());
         }
 
-        List<UsuarioResponseDTO> usuarios = usuarioMapper.toResponseList(
-                usuarioRepository.findByNomeContainingIgnoreCaseOrNomeExibicaoContainingIgnoreCase(q, q));
+        // Procura só pelo nome público, para a busca não revelar o nome do cadastro de quem usa outro nome
+        String qMinusculo = q.toLowerCase();
+        List<UsuarioPublicoDTO> usuarios = usuarioMapper.toPublicoList(
+                usuarioRepository.findByNomeContainingIgnoreCaseOrNomeExibicaoContainingIgnoreCase(q, q)
+                        .stream()
+                        .filter(u -> u.getNomePublico() != null && u.getNomePublico().toLowerCase().contains(qMinusculo))
+                        .toList());
 
         List<ArtistaResponseDTO> artistas = artistaRepository
                 .findByNomeContainingIgnoreCaseOrGeneroContainingIgnoreCase(q, q)

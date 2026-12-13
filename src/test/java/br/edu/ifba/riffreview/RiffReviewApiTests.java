@@ -100,4 +100,17 @@ class RiffReviewApiTests {
                                 """))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void listaDeUsuariosNaoExpoeEmail() throws Exception {
+        mockMvcComSeguranca().perform(get("/api/usuarios"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].email").doesNotExist());
+    }
+
+    @Test
+    void meuPerfilSemTokenRetorna401() throws Exception {
+        mockMvcComSeguranca().perform(get("/api/usuarios/me"))
+                .andExpect(status().isUnauthorized());
+    }
 }

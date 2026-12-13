@@ -89,7 +89,7 @@ function SecaoPerfil({ usuario, atualizarSessao, navegar }) {
   useEffect(() => {
     let ativo = true;
     dados
-      .buscarPerfil(usuario.id)
+      .buscarMeuPerfil(usuario)
       .then((p) => ativo && setCarregado(p))
       .catch(() => ativo && setCarregado(usuario));
     return () => {
@@ -242,7 +242,7 @@ function SecaoGosto({ usuario, navegar }) {
   useEffect(() => {
     let ativo = true;
     dados
-      .buscarPerfil(usuario.id)
+      .buscarMeuPerfil(usuario)
       .then((p) =>
         Promise.all([
           dados.carregarFavoritos(p.artistasFavoritos, 'ARTISTA'),

@@ -2,6 +2,7 @@ package br.edu.ifba.riffreview.controller;
 
 import br.edu.ifba.riffreview.dto.LoginResponseDTO;
 import br.edu.ifba.riffreview.dto.UsuarioLoginRequestDTO;
+import br.edu.ifba.riffreview.dto.UsuarioPublicoDTO;
 import br.edu.ifba.riffreview.dto.UsuarioRequestDTO;
 import br.edu.ifba.riffreview.dto.UsuarioResponseDTO;
 import br.edu.ifba.riffreview.dto.UsuarioUpdateRequestDTO;
@@ -30,12 +31,20 @@ public class UsuarioController {
     private final JwtService jwtService;
 
     @GetMapping
-    public ResponseEntity<List<UsuarioResponseDTO>> findAll() {
+    /** Lista pública: só id, nome público, bio e favoritos (sem e-mail). */
+    public ResponseEntity<List<UsuarioPublicoDTO>> findAll() {
         return ResponseEntity.ok(usuarioService.findAll());
     }
 
+    /** Dados completos do usuário logado, para a tela de Configurações. Exige token. */
+    @GetMapping("/me")
+    public ResponseEntity<UsuarioResponseDTO> findMe(@AuthenticationPrincipal Long usuarioLogadoId) {
+        return ResponseEntity.ok(usuarioService.findMe(usuarioLogadoId));
+    }
+
+    /** Perfil público de qualquer usuário. */
     @GetMapping("/{id}")
-    public ResponseEntity<UsuarioResponseDTO> findById(@PathVariable Long id) {
+    public ResponseEntity<UsuarioPublicoDTO> findById(@PathVariable Long id) {
         return ResponseEntity.ok(usuarioService.findById(id));
     }
 
