@@ -75,6 +75,9 @@ export function sugerirUsername(nome = '') {
 
 let proximoId = Date.now();
 
+/** Comentários mais respostas. */
+const contarComentarios = (lista) => lista.reduce((total, c) => total + 1 + (c.respostas?.length || 0), 0);
+
 export function SocialProvider({ children }) {
   const { usuario } = useAuth();
   const [estado, setEstado] = useState(lerEstado);
@@ -257,16 +260,66 @@ export function SocialProvider({ children }) {
     [eu, usaApi, marcarNaRede, atualizar],
   );
 
+  /* ----- votos e comentários da API (RF19 a RF23) ----- */
+  // Avaliações de exemplo continuam no navegador; as do banco usam a API
+  const daApi = (avaliacao) => !avaliacao?.exemplo;
+  const [meusVotos, setMeusVotos] = useState({}); // { [avaliacaoId]: { util, concordo } }
+  const [placares, setPlacares] = useState({}); // placar mais novo que o do feed, depois de votar
+  const [comentariosApi, setComentariosApi] = useState({}); // { [avaliacaoId]: lista }, carregada ao abrir o card
+
+  useEffect(() => {
+    setMeusVotos({});
+    if (!usaApi) return undefined;
+    let ativo = true;
+    dados
+      .buscarMeusVotos()
+      .then((mapa) => ativo && mapa && setMeusVotos(mapa))
+      .catch(() => {});
+    return () => {
+      ativo = false;
+    };
+  }, [usaApi, usuarioId]);
+
   /* ----- votos ----- */
   const votoDe = useCallback(
-    (avaliacao) => (eu ? estado.votos[eu]?.[chaveAvaliacao(avaliacao)] || {} : {}),
-    [estado.votos, eu],
+    (avaliacao) => {
+      if (!eu) return {};
+      if (daApi(avaliacao)) return meusVotos[avaliacao.id] || {};
+      return estado.votos[eu]?.[chaveAvaliacao(avaliacao)] || {};
+    },
+    [estado.votos, eu, meusVotos],
   );
 
-  /** grupo: 'util' (Útil / Não útil) ou 'concordo' (Concordo / Discordo). Clicar de novo desfaz. */
+  /**
+   * grupo: 'util' (Útil / Não útil) ou 'concordo' (Concordo / Discordo). Clicar de novo desfaz.
+   * Na API: a tela muda na hora, o placar oficial chega na resposta e, se der erro, volta atrás.
+   */
   const votar = useCallback(
-    (avaliacao, grupo, valor) => {
+    async (avaliacao, grupo, valor) => {
       if (!eu) return;
+      if (daApi(avaliacao)) {
+        const id = avaliacao.id;
+        const anterior = meusVotos[id] || {};
+        const novo = anterior[grupo] === valor ? null : valor;
+        const placarAnterior = placares[id];
+        // Placar provisório: tira o voto antigo e soma o novo
+        const base = placarAnterior || { util: avaliacao.util || 0, naoUtil: avaliacao.naoUtil || 0, concordo: avaliacao.concordo || 0, discordo: avaliacao.discordo || 0 };
+        const provisorio = { ...base };
+        if (anterior[grupo]) provisorio[anterior[grupo]] = Math.max(0, provisorio[anterior[grupo]] - 1);
+        if (novo) provisorio[novo] += 1;
+        setMeusVotos((m) => ({ ...m, [id]: { ...anterior, [grupo]: novo } }));
+        setPlacares((p) => ({ ...p, [id]: provisorio }));
+        try {
+          const resposta = await dados.votar(id, grupo, novo);
+          setMeusVotos((m) => ({ ...m, [id]: resposta.meu }));
+          setPlacares((p) => ({ ...p, [id]: resposta.contagem }));
+        } catch (erro) {
+          setMeusVotos((m) => ({ ...m, [id]: anterior }));
+          setPlacares((p) => ({ ...p, [id]: placarAnterior }));
+          throw erro;
+        }
+        return;
+      }
       const chave = chaveAvaliacao(avaliacao);
       atualizar((s) => {
         s.votos[eu] = s.votos[eu] || {};
@@ -276,11 +329,23 @@ export function SocialProvider({ children }) {
         return s;
       });
     },
-    [eu, atualizar],
+    [eu, meusVotos, placares, atualizar],
   );
 
   const contagens = useCallback(
     (avaliacao) => {
+      if (daApi(avaliacao)) {
+        // O placar da API já inclui o meu voto: não soma +1
+        const placar = placares[avaliacao.id] || avaliacao;
+        const lista = comentariosApi[avaliacao.id];
+        return {
+          util: placar.util || 0,
+          naoUtil: placar.naoUtil || 0,
+          concordo: placar.concordo || 0,
+          discordo: placar.discordo || 0,
+          comentarios: lista ? contarComentarios(lista) : avaliacao.comentarios || 0,
+        };
+      }
       const voto = votoDe(avaliacao);
       const comentarios = estado.comentarios[chaveAvaliacao(avaliacao)] || [];
       return {
@@ -288,21 +353,49 @@ export function SocialProvider({ children }) {
         naoUtil: (avaliacao.naoUtil || 0) + (voto.util === 'naoUtil' ? 1 : 0),
         concordo: (avaliacao.concordo || 0) + (voto.concordo === 'concordo' ? 1 : 0),
         discordo: (avaliacao.discordo || 0) + (voto.concordo === 'discordo' ? 1 : 0),
-        comentarios: comentarios.reduce((total, c) => total + 1 + (c.respostas?.length || 0), 0),
+        comentarios: contarComentarios(comentarios),
       };
     },
-    [votoDe, estado.comentarios],
+    [votoDe, estado.comentarios, placares, comentariosApi],
   );
 
   /* ----- comentários ----- */
   const comentariosDe = useCallback(
-    (avaliacao) => estado.comentarios[chaveAvaliacao(avaliacao)] || [],
-    [estado.comentarios],
+    (avaliacao) =>
+      daApi(avaliacao) ? comentariosApi[avaliacao.id] || [] : estado.comentarios[chaveAvaliacao(avaliacao)] || [],
+    [estado.comentarios, comentariosApi],
   );
 
+  /** Busca os comentários na API ao abrir o card (os de exemplo já estão no navegador). */
+  const carregarComentarios = useCallback(async (avaliacao) => {
+    if (!daApi(avaliacao)) return;
+    const lista = await dados.listarComentarios(avaliacao.id);
+    setComentariosApi((c) => ({ ...c, [avaliacao.id]: lista }));
+  }, []);
+
+  /** Troca a lista de comentários de uma avaliação da API. */
+  const mudarComentariosApi = useCallback((avaliacaoId, fn) => {
+    setComentariosApi((c) => ({ ...c, [avaliacaoId]: fn(c[avaliacaoId] || []) }));
+  }, []);
+
+  /** Aplica fn no comentário (ou resposta) com esse id. */
+  const mudarComentario = (lista, comentarioId, fn) =>
+    lista.map((c) =>
+      c.id === comentarioId ? fn(c) : { ...c, respostas: c.respostas.map((r) => (r.id === comentarioId ? fn(r) : r)) },
+    );
+
   const comentar = useCallback(
-    (avaliacao, texto, respondendoA = null) => {
+    async (avaliacao, texto, respondendoA = null) => {
       if (!usuario) return null;
+      if (daApi(avaliacao)) {
+        const novo = await dados.comentar(avaliacao.id, texto, respondendoA);
+        mudarComentariosApi(avaliacao.id, (lista) =>
+          novo.respostaA
+            ? lista.map((c) => (c.id === novo.respostaA ? { ...c, respostas: [...c.respostas, novo] } : c))
+            : [novo, ...lista],
+        );
+        return novo;
+      }
       const novo = {
         id: proximoId++,
         autorId: usuario.id,
@@ -331,11 +424,18 @@ export function SocialProvider({ children }) {
       });
       return novo;
     },
-    [usuario, perfil, atualizar],
+    [usuario, perfil, atualizar, mudarComentariosApi],
   );
 
   const editarComentario = useCallback(
-    (avaliacao, comentarioId, texto) => {
+    async (avaliacao, comentarioId, texto) => {
+      if (daApi(avaliacao)) {
+        const salvo = await dados.editarComentario(comentarioId, texto);
+        mudarComentariosApi(avaliacao.id, (lista) =>
+          mudarComentario(lista, comentarioId, (c) => ({ ...c, texto: salvo.texto, editado: true })),
+        );
+        return;
+      }
       const chave = chaveAvaliacao(avaliacao);
       atualizar((s) => {
         (s.comentarios[chave] || []).forEach((c) => {
@@ -349,38 +449,63 @@ export function SocialProvider({ children }) {
         return s;
       });
     },
-    [atualizar],
+    [atualizar, mudarComentariosApi],
   );
 
   const excluirComentario = useCallback(
-    (avaliacao, comentarioId) => {
+    async (avaliacao, comentarioId) => {
+      const tirar = (lista) =>
+        lista.filter((c) => c.id !== comentarioId).map((c) => ({ ...c, respostas: c.respostas.filter((r) => r.id !== comentarioId) }));
+      if (daApi(avaliacao)) {
+        await dados.excluirComentario(comentarioId);
+        mudarComentariosApi(avaliacao.id, tirar);
+        return;
+      }
       const chave = chaveAvaliacao(avaliacao);
       atualizar((s) => {
-        s.comentarios[chave] = (s.comentarios[chave] || [])
-          .filter((c) => c.id !== comentarioId)
-          .map((c) => ({ ...c, respostas: c.respostas.filter((r) => r.id !== comentarioId) }));
+        s.comentarios[chave] = tirar(s.comentarios[chave] || []);
         return s;
       });
     },
-    [atualizar],
+    [atualizar, mudarComentariosApi],
   );
 
+  /** comentario: o objeto do comentário (os da API sabem se eu curti; os de exemplo ficam no navegador). */
   const curtiuComentario = useCallback(
-    (comentarioId) => Boolean(eu && estado.curtidasComentario[eu]?.[comentarioId]),
+    (comentario) => (comentario.daApi ? comentario.curtido : Boolean(eu && estado.curtidasComentario[eu]?.[comentario.id])),
     [estado.curtidasComentario, eu],
   );
 
   const curtirComentario = useCallback(
-    (comentarioId) => {
+    async (comentario) => {
       if (!eu) return;
+      if (comentario.daApi) {
+        const curtir = !comentario.curtido;
+        const marcar = (valor) =>
+          mudarComentariosApi(comentario.avaliacaoId, (lista) =>
+            mudarComentario(lista, comentario.id, (c) => ({ ...c, curtido: valor })),
+          );
+        marcar(curtir);
+        try {
+          const r = await dados.curtirComentario(comentario.id, curtir);
+          // A tela soma +1 quando "curtido": guarda o total sem a minha curtida
+          mudarComentariosApi(comentario.avaliacaoId, (lista) =>
+            mudarComentario(lista, comentario.id, (c) => ({ ...c, curtido: r.curtidoPorMim, curtidas: r.curtidas - (r.curtidoPorMim ? 1 : 0) })),
+          );
+        } catch (erro) {
+          marcar(!curtir);
+          throw erro;
+        }
+        return;
+      }
       atualizar((s) => {
         s.curtidasComentario[eu] = s.curtidasComentario[eu] || {};
-        if (s.curtidasComentario[eu][comentarioId]) delete s.curtidasComentario[eu][comentarioId];
-        else s.curtidasComentario[eu][comentarioId] = true;
+        if (s.curtidasComentario[eu][comentario.id]) delete s.curtidasComentario[eu][comentario.id];
+        else s.curtidasComentario[eu][comentario.id] = true;
         return s;
       });
     },
-    [eu, atualizar],
+    [eu, atualizar, mudarComentariosApi],
   );
 
   const valor = {
@@ -399,6 +524,7 @@ export function SocialProvider({ children }) {
     votar,
     contagens,
     comentariosDe,
+    carregarComentarios,
     comentar,
     editarComentario,
     excluirComentario,

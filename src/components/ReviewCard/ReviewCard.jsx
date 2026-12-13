@@ -1,6 +1,7 @@
 import { Check, MessageSquare, ThumbsUp } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocial } from '../../context/SocialContext';
+import { useUi } from '../../context/UiContext';
 import { Avatar } from '../Avatar/Avatar';
 import { Capa } from '../Capa/Capa';
 import { Estrelas } from '../Estrelas/Estrelas';
@@ -22,6 +23,7 @@ import styles from './ReviewCard.module.css';
 export function ReviewCard({ avaliacao, onAbrir, onIrParaAutor, esconderObra = false, previa = false }) {
   const { exigirLogin } = useAuth();
   const { votoDe, votar, contagens, ehAmigo } = useSocial();
+  const { avisar } = useUi();
 
   const voto = votoDe(avaliacao);
   const numeros = contagens(avaliacao);
@@ -32,7 +34,10 @@ export function ReviewCard({ avaliacao, onAbrir, onIrParaAutor, esconderObra = f
   const handleVoto = (e, grupo, valor) => {
     e.stopPropagation();
     if (previa) return;
-    exigirLogin(() => votar(avaliacao, grupo, valor), 'votar');
+    exigirLogin(
+      () => votar(avaliacao, grupo, valor).catch((err) => avisar(err.message || 'Não deu para votar agora.', { tipo: 'erro' })),
+      'votar',
+    );
   };
 
   const handleAutor = (e) => {

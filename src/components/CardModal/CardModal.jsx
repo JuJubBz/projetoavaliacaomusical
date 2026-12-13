@@ -99,7 +99,11 @@ export function CardModal({
   const ehDono = usuario && Number(usuario.id) === Number(avaliacao.autorId);
   const amigo = ehAmigo(avaliacao.autorId);
 
-  const votarEm = (grupo, valor) => exigirLogin(() => votar(avaliacao, grupo, valor), 'votar');
+  const votarEm = (grupo, valor) =>
+    exigirLogin(
+      () => votar(avaliacao, grupo, valor).catch((err) => avisar(err.message || 'Não deu para votar agora.', { tipo: 'erro' })),
+      'votar',
+    );
 
   const compartilhar = async () => {
     const link = `${window.location.origin}${window.location.pathname}?card=${avaliacao.id}`;

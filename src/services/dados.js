@@ -78,6 +78,7 @@ export function normalizarAvaliacao(a) {
     discordo: a.discordo ?? 0,
     criadoEm: a.criadoEm ?? a.dataCriacao ?? a.createdAt ?? a.dataPublicacao ?? null,
     obraFaixa: a.obraFaixa ?? a.obraTitulo,
+    comentarios: a.comentarios ?? 0,
   };
 }
 
@@ -445,6 +446,78 @@ export function listarArtistasParaSeguir(limite = 8) {
         .slice(0, limite),
     async () => ARTISTAS_SUGERIDOS.map((id) => ARTISTAS.find((a) => a.id === id)).filter(Boolean),
   );
+}
+
+/* ---------- votos e comentários (RF19 a RF23) ---------- */
+
+// Na tela: grupo 'util' ou 'concordo'; valor 'util', 'naoUtil', 'concordo' ou 'discordo'
+const GRUPO_API = { util: 'UTILIDADE', concordo: 'CONCORDANCIA' };
+const VOTO_API = { util: 'UTIL', naoUtil: 'NAO_UTIL', concordo: 'CONCORDO', discordo: 'DISCORDO' };
+const VOTO_TELA = Object.fromEntries(Object.entries(VOTO_API).map(([tela, apiValor]) => [apiValor, tela]));
+const GRUPO_DO_VOTO = { UTIL: 'util', NAO_UTIL: 'util', CONCORDO: 'concordo', DISCORDO: 'concordo' };
+
+/** Placar da API → { contagem: { util, naoUtil, concordo, discordo }, meu: { util, concordo } }. */
+function lerPlacar(p) {
+  return {
+    contagem: { util: p.util, naoUtil: p.naoUtil, concordo: p.concordo, discordo: p.discordo },
+    meu: { util: VOTO_TELA[p.meuVotoUtilidade] || null, concordo: VOTO_TELA[p.meuVotoConcordancia] || null },
+  };
+}
+
+/** valor null desfaz o voto daquele grupo. */
+export async function votar(avaliacaoId, grupo, valor) {
+  const placar = valor ? await api.votar(avaliacaoId, VOTO_API[valor]) : await api.removerVoto(avaliacaoId, GRUPO_API[grupo]);
+  return lerPlacar(placar);
+}
+
+/** { [avaliacaoId]: { util, concordo } } com os votos do usuário logado. Sem servidor: null. */
+export function buscarMeusVotos() {
+  return comReserva(
+    async () => {
+      const mapa = {};
+      ((await api.meusVotos()) || []).forEach(({ avaliacaoId, tipo }) => {
+        mapa[avaliacaoId] = { ...mapa[avaliacaoId], [GRUPO_DO_VOTO[tipo]]: VOTO_TELA[tipo] };
+      });
+      return mapa;
+    },
+    async () => null,
+  );
+}
+
+/**
+ * Comentário da API no formato das telas. "curtidas" fica sem a minha curtida
+ * (a tela soma +1 quando "curtido" é verdadeiro), igual aos comentários de exemplo.
+ */
+export function normalizarComentario(c) {
+  return {
+    ...c,
+    autorCor: '#14532d',
+    autorFoto: c.autorFoto || null,
+    curtido: Boolean(c.curtidoPorMim),
+    curtidas: (c.curtidas || 0) - (c.curtidoPorMim ? 1 : 0),
+    daApi: true,
+    respostas: (c.respostas || []).map(normalizarComentario),
+  };
+}
+
+export async function listarComentarios(avaliacaoId) {
+  return ((await api.listarComentarios(avaliacaoId)) || []).map(normalizarComentario);
+}
+
+export async function comentar(avaliacaoId, texto, respostaA = null) {
+  return normalizarComentario(await api.comentar(avaliacaoId, texto, respostaA));
+}
+
+export async function editarComentario(id, texto) {
+  return normalizarComentario(await api.editarComentario(id, texto));
+}
+
+export function excluirComentario(id) {
+  return api.excluirComentario(id);
+}
+
+export function curtirComentario(id, curtir) {
+  return curtir ? api.curtirComentario(id) : api.descurtirComentario(id);
 }
 
 /* ---------- favoritos: busca e montagem ---------- */

@@ -1,5 +1,5 @@
 import { ChevronDown, Heart, MoreHorizontal } from 'lucide-react';
-import { forwardRef, useState } from 'react';
+import { forwardRef, useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocial } from '../../context/SocialContext';
 import { useUi } from '../../context/UiContext';
@@ -14,13 +14,17 @@ const LIMITE_TEXTO = 500;
 /** Campo de escrever: usado para comentário novo, resposta e edição. */
 function CaixaTexto({ inicial = '', rotulo, textoBotao, onEnviar, onCancelar, autoFocus = false, avatar }) {
   const [texto, setTexto] = useState(inicial);
+  const [enviando, setEnviando] = useState(false);
   const vazio = texto.trim().length === 0;
 
-  const enviar = (e) => {
+  // onEnviar pode devolver uma Promise; se ela terminar em false (deu erro), o texto fica na caixa
+  const enviar = async (e) => {
     e.preventDefault();
-    if (vazio) return;
-    onEnviar(texto.trim());
-    setTexto('');
+    if (vazio || enviando) return;
+    setEnviando(true);
+    const ok = await onEnviar(texto.trim());
+    setEnviando(false);
+    if (ok !== false) setTexto('');
   };
 
   return (
@@ -39,7 +43,7 @@ function CaixaTexto({ inicial = '', rotulo, textoBotao, onEnviar, onCancelar, au
           Cancelar
         </button>
       )}
-      <button type="submit" className="btn btn-primary" disabled={vazio}>
+      <button type="submit" className="btn btn-primary" disabled={vazio || enviando}>
         {textoBotao}
       </button>
     </form>
@@ -55,7 +59,11 @@ function Comentario({ avaliacao, comentario, ehResposta = false, onResponder, on
   const [editando, setEditando] = useState(false);
 
   const meu = usuario && Number(usuario.id) === Number(comentario.autorId);
-  const curtiu = curtiuComentario(comentario.id);
+  const curtiu = curtiuComentario(comentario);
+  const falhou = (err) => {
+    avisar(err?.message || 'Não deu para salvar agora. Tente de novo.', { tipo: 'erro' });
+    return false;
+  };
   const doAutor = Number(comentario.autorId) === Number(avaliacao.autorId);
 
   const excluir = async () => {
@@ -67,8 +75,9 @@ function Comentario({ avaliacao, comentario, ehResposta = false, onResponder, on
       perigo: true,
     });
     if (ok) {
-      excluirComentario(avaliacao, comentario.id);
-      avisar('Comentário excluído');
+      excluirComentario(avaliacao, comentario.id)
+        .then(() => avisar('Comentário excluído'))
+        .catch(falhou);
     }
   };
 
@@ -96,10 +105,11 @@ function Comentario({ avaliacao, comentario, ehResposta = false, onResponder, on
             textoBotao="Salvar"
             autoFocus
             onCancelar={() => setEditando(false)}
-            onEnviar={(texto) => {
-              editarComentario(avaliacao, comentario.id, texto);
-              setEditando(false);
-            }}
+            onEnviar={(texto) =>
+              editarComentario(avaliacao, comentario.id, texto)
+                .then(() => setEditando(false))
+                .catch(falhou)
+            }
           />
         ) : (
           <p className={styles.comentarioTexto}>{comentario.texto}</p>
@@ -109,7 +119,7 @@ function Comentario({ avaliacao, comentario, ehResposta = false, onResponder, on
           <button
             type="button"
             className={`${styles.curtirComentario} ${curtiu ? styles.curtido : ''}`}
-            onClick={() => exigirLogin(() => curtirComentario(comentario.id), 'curtir comentários')}
+            onClick={() => exigirLogin(() => curtirComentario(comentario).catch(falhou), 'curtir comentários')}
             aria-pressed={curtiu}
             aria-label="Curtir comentário"
           >
@@ -161,7 +171,20 @@ function Comentario({ avaliacao, comentario, ehResposta = false, onResponder, on
  */
 export const Comentarios = forwardRef(function Comentarios({ avaliacao, onIrParaAutor }, ref) {
   const { usuario, exigirLogin } = useAuth();
-  const { perfil, comentariosDe, comentar, contagens } = useSocial();
+  const { perfil, comentariosDe, carregarComentarios, comentar, contagens } = useSocial();
+  const { avisar } = useUi();
+  const [erroCarregar, setErroCarregar] = useState(false);
+
+  // Comentários do banco são buscados ao abrir o card
+  useEffect(() => {
+    setErroCarregar(false);
+    carregarComentarios(avaliacao).catch(() => setErroCarregar(true));
+  }, [avaliacao.id, avaliacao.exemplo, carregarComentarios]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const falhou = (err) => {
+    avisar(err?.message || 'Não deu para publicar agora. Tente de novo.', { tipo: 'erro' });
+    return false;
+  };
   const [ordem, setOrdem] = useState('relevantes');
   const [pagina, setPagina] = useState(1);
   const [respondendo, setRespondendo] = useState(null);
@@ -203,7 +226,7 @@ export const Comentarios = forwardRef(function Comentarios({ avaliacao, onIrPara
           rotulo="Escreva um comentário..."
           textoBotao="Publicar"
           avatar={meuAvatar}
-          onEnviar={(texto) => comentar(avaliacao, texto)}
+          onEnviar={(texto) => comentar(avaliacao, texto).catch(falhou)}
         />
       ) : (
         <button
@@ -216,7 +239,8 @@ export const Comentarios = forwardRef(function Comentarios({ avaliacao, onIrPara
         </button>
       )}
 
-      {lista.length === 0 && <p className={styles.semComentarios}>Ninguém comentou ainda. Comece a conversa.</p>}
+      {erroCarregar && <p className={styles.semComentarios}>Não deu para carregar os comentários.</p>}
+      {!erroCarregar && lista.length === 0 && <p className={styles.semComentarios}>Ninguém comentou ainda. Comece a conversa.</p>}
 
       {visiveis.map((c) => {
         const mostrarTodas = abertas[c.id];
@@ -257,11 +281,14 @@ export const Comentarios = forwardRef(function Comentarios({ avaliacao, onIrPara
                   textoBotao="Responder"
                   autoFocus
                   onCancelar={() => setRespondendo(null)}
-                  onEnviar={(texto) => {
-                    comentar(avaliacao, texto, c.id);
-                    setRespondendo(null);
-                    setAbertas({ ...abertas, [c.id]: true });
-                  }}
+                  onEnviar={(texto) =>
+                    comentar(avaliacao, texto, c.id)
+                      .then(() => {
+                        setRespondendo(null);
+                        setAbertas({ ...abertas, [c.id]: true });
+                      })
+                      .catch(falhou)
+                  }
                 />
               </div>
             )}

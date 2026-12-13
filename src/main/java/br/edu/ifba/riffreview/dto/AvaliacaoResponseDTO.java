@@ -23,5 +23,11 @@ public record AvaliacaoResponseDTO(
         String obraCapaUrl,
         String obraTrechoAudioUrl,
         Long artistaId,
-        String artistaNome) {
+        String artistaNome,
+        // Placar de votos (RF19 e RF20) e total de comentários com respostas (RF21 e RF22)
+        long util,
+        long naoUtil,
+        long concordo,
+        long discordo,
+        long comentarios) {
 }

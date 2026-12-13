@@ -123,6 +123,34 @@ class RiffReviewApiTests {
     }
 
     @Test
+    void votarEComentarSemTokenRetorna401() throws Exception {
+        mockMvcComSeguranca().perform(put("/api/avaliacoes/1/voto")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tipo\":\"UTIL\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvcComSeguranca().perform(post("/api/avaliacoes/1/comentarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"texto\":\"oi\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvcComSeguranca().perform(get("/api/usuarios/me/votos"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void comentariosDeAvaliacaoInexistenteRetorna404() throws Exception {
+        mockMvcComSeguranca().perform(get("/api/avaliacoes/999999999/comentarios"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void feedTrazPlacarDeVotosEComentarios() throws Exception {
+        mockMvcComSeguranca().perform(get("/api/avaliacoes"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].util").exists())
+                .andExpect(jsonPath("$[*].comentarios").exists());
+    }
+
+    @Test
     void redeDeUsuarioInexistenteRetorna404() throws Exception {
         mockMvcComSeguranca().perform(get("/api/usuarios/999999999/rede"))
                 .andExpect(status().isNotFound());

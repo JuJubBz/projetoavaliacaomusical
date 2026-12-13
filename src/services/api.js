@@ -120,6 +120,21 @@ export const api = {
   seguirArtista: (id) => request(`/artistas/${id}/seguir`, { method: 'POST' }),
   deixarDeSeguirArtista: (id) => request(`/artistas/${id}/seguir`, { method: 'DELETE' }),
 
+  // === Votos e comentários (RF19 a RF23). Gravar exige token ===
+  /** tipo: UTIL, NAO_UTIL, CONCORDO ou DISCORDO. Devolve o placar da avaliação. */
+  votar: (avaliacaoId, tipo) =>
+    request(`/avaliacoes/${avaliacaoId}/voto`, { method: 'PUT', body: JSON.stringify({ tipo }) }),
+  /** grupo: UTILIDADE ou CONCORDANCIA. */
+  removerVoto: (avaliacaoId, grupo) => request(`/avaliacoes/${avaliacaoId}/voto/${grupo}`, { method: 'DELETE' }),
+  meusVotos: () => request('/usuarios/me/votos'),
+  listarComentarios: (avaliacaoId) => request(`/avaliacoes/${avaliacaoId}/comentarios`),
+  comentar: (avaliacaoId, texto, respostaA = null) =>
+    request(`/avaliacoes/${avaliacaoId}/comentarios`, { method: 'POST', body: JSON.stringify({ texto, respostaA }) }),
+  editarComentario: (id, texto) => request(`/comentarios/${id}`, { method: 'PUT', body: JSON.stringify({ texto }) }),
+  excluirComentario: (id) => request(`/comentarios/${id}`, { method: 'DELETE' }),
+  curtirComentario: (id) => request(`/comentarios/${id}/curtir`, { method: 'POST' }),
+  descurtirComentario: (id) => request(`/comentarios/${id}/curtir`, { method: 'DELETE' }),
+
   // === Usuários / Perfil Pessoal e Login (BCrypt) ===
   listarUsuarios: () => request('/usuarios'),
   /** Perfil público (sem e-mail e sem o nome do cadastro). */
