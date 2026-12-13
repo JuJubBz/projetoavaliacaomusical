@@ -104,6 +104,8 @@ export function normalizarAvaliacao(a) {
     ...a,
     // O card mostra a imagem enviada pela pessoa; sem ela, a capa da obra
     imagemUrl: imagem,
+    autorFoto: a.autorFoto ?? resolverImagem(a.autorFotoUrl),
+    autorUsername: a.autorUsername ?? null,
     capaDaObra: a.capaDaObra ?? a.obraCapaUrl,
     obraCapaUrl: imagem || a.obraCapaUrl,
     util: a.util ?? a.curtidas ?? 0,
@@ -475,6 +477,24 @@ export function buscarPerfil(id) {
       return perfil;
     },
   );
+}
+
+/**
+ * Dados do servidor para atualizar a sessão (foto, @ e gêneros podem ter mudado em outro aparelho).
+ * Sem reserva: se o servidor não responder, a sessão fica como está.
+ */
+export async function buscarMeuPerfilNoServidor() {
+  return normalizarUsuario(await api.buscarMeuPerfil());
+}
+
+/** O @ está livre no banco? true/false; null quando não deu para perguntar (sem servidor). */
+export async function nomeUsuarioDisponivelNoServidor(valor) {
+  if (modoExemplo) return null;
+  try {
+    return (await api.nomeUsuarioDisponivel(valor)).disponivel;
+  } catch {
+    return null;
+  }
 }
 
 /** Dados completos do próprio usuário (com e-mail e nome do cadastro), para Configurações. */

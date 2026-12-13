@@ -1,6 +1,7 @@
 package br.edu.ifba.riffreview.controller;
 
 import br.edu.ifba.riffreview.dto.LoginResponseDTO;
+import br.edu.ifba.riffreview.dto.NomeUsuarioDisponivelDTO;
 import br.edu.ifba.riffreview.dto.UsuarioLoginRequestDTO;
 import br.edu.ifba.riffreview.dto.UsuarioPublicoDTO;
 import br.edu.ifba.riffreview.dto.UsuarioRequestDTO;
@@ -43,6 +44,18 @@ public class UsuarioController {
     }
 
     /** Perfil público de qualquer usuário. */
+    /**
+     * O @ está livre? Usado pelo onboarding e pelas Configurações enquanto a pessoa digita.
+     * Público; com token, o @ que já é da pessoa aparece como disponível.
+     */
+    @GetMapping("/nome-usuario/disponivel")
+    public ResponseEntity<NomeUsuarioDisponivelDTO> nomeUsuarioDisponivel(@RequestParam String valor,
+                                                                           @AuthenticationPrincipal Long usuarioLogadoId) {
+        String normalizado = valor.trim().toLowerCase();
+        return ResponseEntity.ok(new NomeUsuarioDisponivelDTO(normalizado,
+                usuarioService.nomeUsuarioDisponivel(normalizado, usuarioLogadoId)));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<UsuarioPublicoDTO> findById(@PathVariable Long id) {
         return ResponseEntity.ok(usuarioService.findById(id));

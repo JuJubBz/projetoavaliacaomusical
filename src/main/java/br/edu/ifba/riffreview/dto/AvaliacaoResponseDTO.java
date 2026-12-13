@@ -31,5 +31,8 @@ public record AvaliacaoResponseDTO(
         long discordo,
         long comentarios,
         // Imagem própria do card; nula = usar obraCapaUrl
-        String imagemUrl) {
+        String imagemUrl,
+        // Para o card mostrar a foto e o @ de quem escreveu
+        String autorUsername,
+        String autorFotoUrl) {
 }

@@ -22,4 +22,7 @@ public interface UsuarioIService {
     UsuarioResponseDTO login(UsuarioLoginRequestDTO dto);
 
     UsuarioResponseDTO update(UsuarioUpdateRequestDTO dto, Long usuarioLogadoId);
+
+    /** O @ pode ser usado por esta pessoa? (formato válido e ninguém mais com ele) */
+    boolean nomeUsuarioDisponivel(String nomeUsuario, Long usuarioLogadoId);
 }

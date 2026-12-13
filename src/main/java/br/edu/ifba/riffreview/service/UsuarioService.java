@@ -173,6 +173,17 @@ public class UsuarioService implements UsuarioIService {
         return usuarioMapper.toResponse(usuarioRepository.save(existente));
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public boolean nomeUsuarioDisponivel(String valor, Long usuarioLogadoId) {
+        String nomeUsuario = valor == null ? "" : valor.trim().toLowerCase();
+        if (!NOME_USUARIO_VALIDO.matcher(nomeUsuario).matches()) return false;
+        // O próprio @ conta como disponível para quem já é dono dele
+        return usuarioLogadoId == null
+                ? !usuarioRepository.existsByNomeUsuario(nomeUsuario)
+                : !usuarioRepository.existsByNomeUsuarioAndIdNot(nomeUsuario, usuarioLogadoId);
+    }
+
     /** "Júlia Freitas" → "juliafreitas". Completa com "user" se sobrar pouco e corta em 20 caracteres. */
     static String sugerirNomeUsuario(String nome) {
         String base = Normalizer.normalize(nome == null ? "" : nome, Normalizer.Form.NFD)

@@ -7,6 +7,7 @@ import { sugerirUsername, useSocial } from '../../context/SocialContext';
 import { useTema } from '../../context/TemaContext';
 import { useUi } from '../../context/UiContext';
 import { GENEROS } from '../../data/exemplo';
+import { useNomeUsuarioNoServidor } from '../../hooks/useNomeUsuarioNoServidor';
 import * as dados from '../../services/dados';
 import { reduzirFoto } from '../../utils/foto';
 import { VERSAO_TERMOS } from '../TermosPage/TermosPage';
@@ -112,12 +113,16 @@ function SecaoPerfil({ usuario, atualizarSessao, navegar }) {
     });
   }, [carregado, perfil]);
 
+  // Confere o @ no banco enquanto a pessoa digita (o hook precisa vir antes do "return" abaixo)
+  const usernameAtual = form?.username || '';
+  const noServidor = useNomeUsuarioNoServidor(usernameAtual, USERNAME_VALIDO.test(usernameAtual));
+
   if (!form) return <p className={styles.carregando}>Carregando...</p>;
 
   const mudar = (campo, valor) => setForm({ ...form, [campo]: valor });
   const erroUsername = !USERNAME_VALIDO.test(form.username)
     ? 'Use de 3 a 20 letras minúsculas, números, ponto ou _.'
-    : !usernameDisponivel(form.username)
+    : !usernameDisponivel(form.username) || noServidor === 'ocupado'
       ? 'Este nome de usuário já está em uso.'
       : '';
   const erroNome = form.nome.trim().length < 2 ? 'Digite o nome do cadastro.' : '';
@@ -186,7 +191,20 @@ function SecaoPerfil({ usuario, atualizarSessao, navegar }) {
         <Campo id="cfg-publico" rotulo="Nome público" ajuda="É o nome que aparece nos seus cards, comentários e no perfil." erro={erroPublico}>
           <input id="cfg-publico" value={form.nomeExibicao} maxLength={60} onChange={(e) => mudar('nomeExibicao', e.target.value)} />
         </Campo>
-        <Campo id="cfg-username" rotulo="Nome de usuário" erro={erroUsername}>
+        <Campo
+          id="cfg-username"
+          rotulo="Nome de usuário"
+          erro={erroUsername}
+          ajuda={
+            form.username === carregado.username
+              ? ''
+              : noServidor === 'verificando'
+                ? 'Conferindo...'
+                : noServidor === 'livre'
+                  ? `@${form.username} está disponível`
+                  : ''
+          }
+        >
           <div className={styles.comPrefixo}>
             <span>@</span>
             <input

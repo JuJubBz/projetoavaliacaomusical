@@ -90,6 +90,30 @@ export function AuthProvider({ children }) {
     definirToken(null);
   }, []);
 
+  // Ao abrir o site, busca no banco a foto, o @ e os gêneros: podem ter mudado em outro aparelho.
+  // Só para contas da API; sem servidor, a sessão salva continua valendo.
+  const usuarioId = usuario?.id;
+  const daApi = Boolean(usuario && !usuario.origem);
+  useEffect(() => {
+    if (!daApi) return undefined;
+    let ativo = true;
+    dados
+      .buscarMeuPerfilNoServidor()
+      .then((servidor) => {
+        if (!ativo || !servidor) return;
+        setUsuario((atual) => {
+          if (!atual || Number(atual.id) !== Number(servidor.id)) return atual;
+          const novo = { ...atual, ...servidor };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(novo));
+          return novo;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      ativo = false;
+    };
+  }, [daApi, usuarioId]);
+
   // A API recusou o token (venceu ou é inválido): encerra a sessão e pede login de novo
   useEffect(() => {
     const aoExpirar = () => {

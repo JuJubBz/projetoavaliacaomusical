@@ -156,6 +156,13 @@ class RiffReviewApiTests {
     }
 
     @Test
+    void nomeDeUsuarioInvalidoNaoEstaDisponivel() throws Exception {
+        mockMvcComSeguranca().perform(get("/api/usuarios/nome-usuario/disponivel").param("valor", "ab"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.disponivel").value(false));
+    }
+
+    @Test
     void imagemInexistenteRetorna404() throws Exception {
         mockMvcComSeguranca().perform(get("/api/imagens/nao-existe"))
                 .andExpect(status().isNotFound());

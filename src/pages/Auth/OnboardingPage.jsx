@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { sugerirUsername, useSocial } from '../../context/SocialContext';
 import { useUi } from '../../context/UiContext';
 import { GENEROS } from '../../data/exemplo';
+import { useNomeUsuarioNoServidor } from '../../hooks/useNomeUsuarioNoServidor';
 import * as dados from '../../services/dados';
 import { reduzirFoto } from '../../utils/foto';
 import styles from './Auth.module.css';
@@ -60,11 +61,14 @@ export function OnboardingPage({ navegar }) {
     };
   }, []);
 
+  // Confere no navegador (contas de exemplo) e no banco, enquanto a pessoa digita
+  const noServidor = useNomeUsuarioNoServidor(username, USERNAME_VALIDO.test(username));
+
   if (!usuario) return null;
 
   const usernameErro = !USERNAME_VALIDO.test(username)
     ? 'Use de 3 a 20 letras minúsculas, números, ponto ou _.'
-    : !usernameDisponivel(username)
+    : !usernameDisponivel(username) || noServidor === 'ocupado'
       ? 'Este nome de usuário já está em uso.'
       : '';
 
@@ -152,7 +156,9 @@ export function OnboardingPage({ navegar }) {
             {usernameErro ? (
               <span className={styles.erro}>{usernameErro}</span>
             ) : (
-              <span className={styles.ok}>@{username} está disponível</span>
+              <span className={noServidor === 'verificando' ? styles.ajuda : styles.ok}>
+                {noServidor === 'verificando' ? 'Conferindo...' : `@${username} está disponível`}
+              </span>
             )}
           </div>
         </>
@@ -252,7 +258,7 @@ export function OnboardingPage({ navegar }) {
             type="button"
             className="btn btn-primary"
             onClick={() => setPasso(passo + 1)}
-            disabled={passo === 1 && Boolean(usernameErro)}
+            disabled={passo === 1 && (Boolean(usernameErro) || noServidor === 'verificando')}
           >
             Continuar
           </button>

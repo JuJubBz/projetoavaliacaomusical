@@ -155,6 +155,8 @@ export const api = {
 
   // === Usuários / Perfil Pessoal e Login (BCrypt) ===
   listarUsuarios: () => request('/usuarios'),
+  /** Devolve { nomeUsuario, disponivel }. Com token, o @ da própria pessoa conta como disponível. */
+  nomeUsuarioDisponivel: (valor) => request(`/usuarios/nome-usuario/disponivel?valor=${encodeURIComponent(valor)}`),
   /** Perfil público (sem e-mail e sem o nome do cadastro). */
   buscarUsuarioPorId: (id) => request(`/usuarios/${id}`),
   /** Dados completos do usuário logado. Exige token. */
