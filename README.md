@@ -81,10 +81,10 @@ Ler e pesquisar é livre. Tudo que grava algo no banco pede login.
 
 
 ### Front-end (`src/`)
-- **Estilos e Tokens (`src/styles/`):** `tokens.css` e `global.css` seguindo a paleta (`#15803D`, `#FFFFFF`, `#111111`).
-- **Serviços e Contexto:** `src/services/api.js` e `src/context/AuthContext.jsx` (controle de visitante vs logado com continuação da ação após login).
-- **Componentes (`src/components/`):** `Header`, `BottomNav`, `MasonryGrid`, `ReviewCard`, `CardModal` (Card aberto com player placeholder) e `LoginModal` (Popup de login/cadastro).
-- **Páginas (`src/pages/`):** `HomePage`, `ExplorePage`, `SearchPage`, `ProfilePage`, `ArtistPage` e `CreateReviewPage`.
+- **Estilos e Tokens (`src/styles/`):** `tokens.css` e `global.css` seguindo a paleta (`#15803D`, `#FFFFFF`, `#111111`), com suporte a tema claro/escuro (`TemaContext`).
+- **Serviços e Contextos:** `src/services/api.js`, `src/services/dados.js`, `AuthContext.jsx` (controle de visitante vs logado com continuação da ação após login) e `SocialContext.jsx` (seguidores, amigos, votos e comentários).
+- **Componentes (`src/components/`):** `Header` (com sugestões ao digitar), `BottomNav`, `MasonryGrid`, `ReviewCard`, `CardModal` (Card aberto com player Deezer e comentários), `BotaoSeguir` e `LoginModal`.
+- **Páginas (`src/pages/`):** `HomePage`, `ExplorePage`, `SearchPage` (com abas e busca inline no celular), `ProfilePage` (com contagens de seguidores, seguindo, amigos e amigos em comum), `ArtistPage` (com botão seguir artista), `WorkPage`, `CreateReviewPage`, `ConfiguracoesPage`, `TermosPage` (Termos de Uso e Política de Privacidade - LGPD) e telas de `Auth` (`CadastroPage`, `LoginPage`, `OnboardingPage`).
 
 ## Como executar
 

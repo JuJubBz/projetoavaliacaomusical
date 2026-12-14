@@ -144,6 +144,7 @@ function RiffReviewApp() {
         return (
           <SearchPage
             termoBusca={rota.params.termo}
+            onBuscar={(termo) => navegar('busca', { termo })}
             onIrParaPerfil={irParaPerfil}
             onIrParaArtista={(artistaId) => navegar('artista', { artistaId })}
             onIrParaObra={(obraId) => navegar('obra', { obraId })}

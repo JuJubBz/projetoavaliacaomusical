@@ -11,18 +11,25 @@ import './SearchPage.css';
  */
 export function SearchPage({
   termoBusca,
+  onBuscar,
   onIrParaPerfil,
   onIrParaArtista,
   onIrParaObra,
   onAvaliarObra,
 }) {
   const { exigirLogin } = useAuth();
+  const [campoBusca, setCampoBusca] = useState(termoBusca || '');
+  const [aba, setAba] = useState('todas');
   const [resultados, setResultados] = useState({ usuarios: [], artistas: [], obras: [] });
   const [deezerResultados, setDeezerResultados] = useState([]);
   const [carregando, setCarregando] = useState(false);
   const [importandoChave, setImportandoChave] = useState('');
   const [tocandoUrl, setTocandoUrl] = useState('');
   const audioRef = useRef(null);
+
+  useEffect(() => {
+    setCampoBusca(termoBusca || '');
+  }, [termoBusca]);
 
   useEffect(() => {
     if (!termoBusca?.trim()) {
@@ -110,15 +117,72 @@ export function SearchPage({
     }
   };
 
+  const handleSubmeterBusca = (e) => {
+    e.preventDefault();
+    if (campoBusca.trim() && onBuscar) {
+      onBuscar(campoBusca.trim());
+    }
+  };
+
+  const totalGeral =
+    deezerResultados.length +
+    resultados.artistas.length +
+    resultados.obras.length +
+    resultados.usuarios.length;
+
+  const ABAS = [
+    { id: 'todas', rotulo: `Todas (${totalGeral})` },
+    { id: 'deezer', rotulo: `Deezer (${deezerResultados.length})` },
+    { id: 'artistas', rotulo: `Artistas (${resultados.artistas.length})` },
+    { id: 'obras', rotulo: `Obras (${resultados.obras.length})` },
+    { id: 'pessoas', rotulo: `Pessoas (${resultados.usuarios.length})` },
+  ];
+
+  const mostrar = (id) => aba === 'todas' || aba === id;
+
   return (
     <section className="rr-search-page">
-      <h1 className="page-title">Resultados para “{termoBusca || '...'}”</h1>
+      <form className="rr-search-inline" onSubmit={handleSubmeterBusca} role="search">
+        <input
+          type="search"
+          className="rr-search-inline-input"
+          placeholder="Buscar músicas, álbuns, artistas ou pessoas..."
+          value={campoBusca}
+          onChange={(e) => setCampoBusca(e.target.value)}
+          aria-label="Buscar no RiffReview"
+        />
+        <button type="submit" className="btn btn-primary rr-btn-sm">
+          Buscar
+        </button>
+      </form>
+
+      <h1 className="page-title">
+        {termoBusca?.trim() ? `Resultados para “${termoBusca}”` : 'Pesquisar no RiffReview'}
+      </h1>
+
+      {termoBusca?.trim() && (
+        <div className="rr-search-tabs" role="tablist" aria-label="Categorias da busca">
+          {ABAS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={aba === item.id}
+              className={`rr-search-tab ${aba === item.id ? 'active' : ''}`}
+              onClick={() => setAba(item.id)}
+            >
+              {item.rotulo}
+            </button>
+          ))}
+        </div>
+      )}
+
       {carregando && <p>Buscando no RiffReview e no Deezer...</p>}
 
-      {!carregando && (
+      {!carregando && termoBusca?.trim() && (
         <div className="rr-search-groups">
           {/* Catálogo Deezer */}
-          {deezerResultados.length > 0 && (
+          {mostrar('deezer') && deezerResultados.length > 0 && (
             <div className="rr-search-group">
               <h2>Catálogo Deezer ({deezerResultados.length})</h2>
               <div className="rr-search-list">
@@ -186,7 +250,8 @@ export function SearchPage({
           )}
 
           {/* Artistas locais */}
-          <div className="rr-search-group">
+          {mostrar('artistas') && (
+            <div className="rr-search-group">
             <h2>Artistas no RiffReview ({resultados.artistas.length})</h2>
             {resultados.artistas.length === 0 ? (
               <p className="rr-muted">Nenhum artista local encontrado.</p>
@@ -208,10 +273,12 @@ export function SearchPage({
                 ))}
               </div>
             )}
-          </div>
+            </div>
+          )}
 
           {/* Álbuns e Músicas locais */}
-          <div className="rr-search-group">
+          {mostrar('obras') && (
+            <div className="rr-search-group">
             <h2>Álbuns e Músicas no RiffReview ({resultados.obras.length})</h2>
             {resultados.obras.length === 0 ? (
               <p className="rr-muted">Nenhuma obra local encontrada.</p>
@@ -249,10 +316,12 @@ export function SearchPage({
                 ))}
               </div>
             )}
-          </div>
+            </div>
+          )}
 
           {/* Perfis pessoais */}
-          <div className="rr-search-group">
+          {mostrar('pessoas') && (
+            <div className="rr-search-group">
             <h2>Perfis pessoais ({resultados.usuarios.length})</h2>
             {resultados.usuarios.length === 0 ? (
               <p className="rr-muted">Nenhum perfil encontrado.</p>
@@ -274,7 +343,8 @@ export function SearchPage({
                 ))}
               </div>
             )}
-          </div>
+            </div>
+          )}
         </div>
       )}
     </section>

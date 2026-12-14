@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocial } from '../../context/SocialContext';
 import { useUi } from '../../context/UiContext';
+import { api } from '../../services/api';
 import { Avatar } from '../Avatar/Avatar';
 import { Logo } from '../Logo/Logo';
 import styles from './Header.module.css';
@@ -18,8 +19,11 @@ export function Header({ rotaAtual, navegar, onBuscar }) {
   const { perfil } = useSocial();
   const { avisar } = useUi();
   const [termo, setTermo] = useState('');
+  const [sugestoes, setSugestoes] = useState(null);
+  const [sugestoesAbertas, setSugestoesAbertas] = useState(false);
   const [menuAberto, setMenuAberto] = useState(false);
   const menuRef = useRef(null);
+  const buscaRef = useRef(null);
 
   useEffect(() => {
     if (!menuAberto) return undefined;
@@ -33,9 +37,55 @@ export function Header({ rotaAtual, navegar, onBuscar }) {
     };
   }, [menuAberto]);
 
+  // RF12: fecha o dropdown de sugestões ao clicar fora ou pressionar Escape
+  useEffect(() => {
+    if (!sugestoesAbertas) return undefined;
+    const fechar = (e) => !buscaRef.current?.contains(e.target) && setSugestoesAbertas(false);
+    const esc = (e) => e.key === 'Escape' && setSugestoesAbertas(false);
+    document.addEventListener('mousedown', fechar);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', fechar);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [sugestoesAbertas]);
+
+  // RF12: sugestões enquanto digita (com debounce de 280 ms)
+  useEffect(() => {
+    const limpo = termo.trim();
+    if (limpo.length < 2) {
+      setSugestoes(null);
+      return undefined;
+    }
+    let ativo = true;
+    const timer = setTimeout(() => {
+      api
+        .buscar(limpo)
+        .then((res) => {
+          if (ativo) {
+            setSugestoes(res);
+            setSugestoesAbertas(true);
+          }
+        })
+        .catch(() => {});
+    }, 280);
+    return () => {
+      ativo = false;
+      clearTimeout(timer);
+    };
+  }, [termo]);
+
   const handleBuscar = (e) => {
     e.preventDefault();
-    if (termo.trim()) onBuscar(termo.trim());
+    if (termo.trim()) {
+      setSugestoesAbertas(false);
+      onBuscar(termo.trim());
+    }
+  };
+
+  const abrirSugestao = (pagina, params) => {
+    setSugestoesAbertas(false);
+    navegar(pagina, params);
   };
 
   const avaliar = () => exigirLogin(() => navegar('criar'), 'avaliar');
@@ -69,15 +119,70 @@ export function Header({ rotaAtual, navegar, onBuscar }) {
           {link('explorar', 'Explorar')}
         </nav>
 
-        <form className={styles.busca} onSubmit={handleBuscar} role="search">
+        <form className={styles.busca} onSubmit={handleBuscar} role="search" ref={buscaRef}>
           <Search size={18} className={styles.buscaIcone} aria-hidden="true" />
           <input
             type="search"
             placeholder="Buscar músicas, álbuns, artistas ou pessoas"
             value={termo}
             onChange={(e) => setTermo(e.target.value)}
+            onFocus={() => sugestoes && setSugestoesAbertas(true)}
             aria-label="Buscar no RiffReview"
+            aria-expanded={Boolean(sugestoesAbertas && sugestoes)}
           />
+
+          {sugestoesAbertas && sugestoes && (
+            <div className={styles.sugestoes} role="listbox" aria-label="Sugestões de busca">
+              {sugestoes.artistas?.slice(0, 3).map((art) => (
+                <button
+                  key={`art-${art.id}`}
+                  type="button"
+                  className={styles.sugestaoItem}
+                  onClick={() => abrirSugestao('artista', { artistaId: art.id })}
+                >
+                  <span className={styles.sugestaoTag}>Artista</span>
+                  <span className={styles.sugestaoNome}>{art.nome}</span>
+                </button>
+              ))}
+              {sugestoes.obras?.slice(0, 3).map((obra) => (
+                <button
+                  key={`obra-${obra.id}`}
+                  type="button"
+                  className={styles.sugestaoItem}
+                  onClick={() => abrirSugestao('obra', { obraId: obra.id })}
+                >
+                  <span className={styles.sugestaoTag}>{obra.tipo === 'ALBUM' ? 'Álbum' : 'Música'}</span>
+                  <span className={styles.sugestaoNome}>
+                    {obra.titulo} — {obra.artistaNome}
+                  </span>
+                </button>
+              ))}
+              {sugestoes.usuarios?.slice(0, 3).map((user) => (
+                <button
+                  key={`user-${user.id}`}
+                  type="button"
+                  className={styles.sugestaoItem}
+                  onClick={() => abrirSugestao('perfil', { userId: user.id })}
+                >
+                  <span className={styles.sugestaoTag}>Pessoa</span>
+                  <span className={styles.sugestaoNome}>{nomePublico(user)}</span>
+                </button>
+              ))}
+              {!sugestoes.artistas?.length && !sugestoes.obras?.length && !sugestoes.usuarios?.length && (
+                <p className={styles.sugestaoVazia}>Pressione Enter para buscar no Deezer também.</p>
+              )}
+              <button
+                type="button"
+                className={styles.sugestaoTodos}
+                onClick={() => {
+                  setSugestoesAbertas(false);
+                  onBuscar(termo.trim());
+                }}
+              >
+                Ver todos os resultados para “{termo.trim()}”
+              </button>
+            </div>
+          )}
         </form>
 
         {/* Celular: lupa e sino no topo */}

@@ -1,4 +1,51 @@
 /* Tela de Busca (Mobile First) */
+.rr-search-inline {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.rr-search-inline-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  font-size: 0.92rem;
+}
+
+.rr-search-inline-input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+}
+
+.rr-search-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 20px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-border);
+  overflow-x: auto;
+}
+
+.rr-search-tab {
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  padding: 7px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.rr-search-tab.active {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #ffffff;
+}
+
 .rr-search-groups {
   display: flex;
   flex-direction: column;

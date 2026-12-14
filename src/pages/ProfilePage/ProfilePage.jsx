@@ -25,7 +25,7 @@ const FILTROS = [
  */
 export function ProfilePage({ userId, onAbrirCard, navegar, versaoFeed }) {
   const { usuario } = useAuth();
-  const { perfil: meuPerfil, totalSeguindo, segue } = useSocial();
+  const { perfil: meuPerfil, totalSeguindo, segue, ehAmigo } = useSocial();
   const { avisar } = useUi();
   const [pessoa, setPessoa] = useState(null);
   const [avaliacoes, setAvaliacoes] = useState([]);
@@ -96,6 +96,11 @@ export function ProfilePage({ userId, onAbrirCard, navegar, versaoFeed }) {
   // Itens de exemplo não existem no banco: sem servidor, os favoritos não viram link
   const podeAbrir = (item) => item.id && !dados.estaEmModoExemplo();
 
+  // RF28: amigos (seguem mutuamente) e amigos em comum no perfil de outra pessoa
+  const seguidoresIds = new Set((rede?.seguidores || []).map((u) => Number(u.id)));
+  const amigos = (rede?.seguindo || []).filter((u) => seguidoresIds.has(Number(u.id)));
+  const amigosEmComum = !ehDono && usuario ? amigos.filter((u) => ehAmigo(u.id)) : [];
+
   const compartilhar = async () => {
     const link = `${window.location.origin}${window.location.pathname}?pagina=perfil&userId=${pessoa.id}`;
     try {
@@ -139,6 +144,17 @@ export function ProfilePage({ userId, onAbrirCard, navegar, versaoFeed }) {
             {(ehDono || rede) && (
               <span>
                 <strong>{ehDono ? totalSeguindo : rede.seguindo.length + rede.artistas.length}</strong> seguindo
+              </span>
+            )}
+            {rede && (
+              <span>
+                <strong>{amigos.length}</strong> {amigos.length === 1 ? 'amigo' : 'amigos'}
+              </span>
+            )}
+            {!ehDono && usuario && rede && amigosEmComum.length > 0 && (
+              <span>
+                <strong>{amigosEmComum.length}</strong>{' '}
+                {amigosEmComum.length === 1 ? 'amigo em comum' : 'amigos em comum'}
               </span>
             )}
           </div>
