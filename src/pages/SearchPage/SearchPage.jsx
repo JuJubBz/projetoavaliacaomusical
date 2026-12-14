@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useSocial } from '../../context/SocialContext';
 import { api } from '../../services/api';
 import './SearchPage.css';
 
@@ -17,9 +18,13 @@ export function SearchPage({
   onIrParaObra,
   onAvaliarObra,
 }) {
-  const { exigirLogin } = useAuth();
+  const { exigirLogin, estaLogado } = useAuth();
+  const { segue, meSegue, ehAmigo, segueArtista } = useSocial();
   const [campoBusca, setCampoBusca] = useState(termoBusca || '');
   const [aba, setAba] = useState('todas');
+  const [filtroPessoa, setFiltroPessoa] = useState('todos'); // todos | amigos | seguindo | seguidores | nao_segue
+  const [filtroGeneroArtista, setFiltroGeneroArtista] = useState('');
+  const [apenasArtistasSeguidos, setApenasArtistasSeguidos] = useState(false);
   const [resultados, setResultados] = useState({ usuarios: [], artistas: [], obras: [] });
   const [deezerResultados, setDeezerResultados] = useState([]);
   const [carregando, setCarregando] = useState(false);
@@ -124,18 +129,42 @@ export function SearchPage({
     }
   };
 
+  const generosArtistas = useMemo(() => {
+    const set = new Set((resultados.artistas || []).map((a) => a.genero).filter(Boolean));
+    return [...set].sort();
+  }, [resultados.artistas]);
+
+  const artistasFiltrados = useMemo(() => {
+    return (resultados.artistas || []).filter((art) => {
+      if (filtroGeneroArtista && art.genero !== filtroGeneroArtista) return false;
+      if (apenasArtistasSeguidos && estaLogado && !segueArtista(art.id)) return false;
+      return true;
+    });
+  }, [resultados.artistas, filtroGeneroArtista, apenasArtistasSeguidos, estaLogado, segueArtista]);
+
+  const pessoasFiltradas = useMemo(() => {
+    return (resultados.usuarios || []).filter((user) => {
+      if (!estaLogado || filtroPessoa === 'todos') return true;
+      if (filtroPessoa === 'amigos') return ehAmigo(user.id);
+      if (filtroPessoa === 'seguindo') return segue(user.id);
+      if (filtroPessoa === 'seguidores') return meSegue(user.id);
+      if (filtroPessoa === 'nao_segue') return !segue(user.id);
+      return true;
+    });
+  }, [resultados.usuarios, estaLogado, filtroPessoa, ehAmigo, segue, meSegue]);
+
   const totalGeral =
     deezerResultados.length +
-    resultados.artistas.length +
+    artistasFiltrados.length +
     resultados.obras.length +
-    resultados.usuarios.length;
+    pessoasFiltradas.length;
 
   const ABAS = [
     { id: 'todas', rotulo: `Todas (${totalGeral})` },
     { id: 'deezer', rotulo: `Deezer (${deezerResultados.length})` },
-    { id: 'artistas', rotulo: `Artistas (${resultados.artistas.length})` },
+    { id: 'artistas', rotulo: `Artistas (${artistasFiltrados.length})` },
     { id: 'obras', rotulo: `Obras (${resultados.obras.length})` },
-    { id: 'pessoas', rotulo: `Pessoas (${resultados.usuarios.length})` },
+    { id: 'pessoas', rotulo: `Pessoas (${pessoasFiltradas.length})` },
   ];
 
   const mostrar = (id) => aba === 'todas' || aba === id;
@@ -249,15 +278,43 @@ export function SearchPage({
             </div>
           )}
 
-          {/* Artistas locais */}
+          {/* Artistas locais (RF13: filtro por gênero e seguidos) */}
           {mostrar('artistas') && (
             <div className="rr-search-group">
-            <h2>Artistas no RiffReview ({resultados.artistas.length})</h2>
-            {resultados.artistas.length === 0 ? (
-              <p className="rr-muted">Nenhum artista local encontrado.</p>
+            <div className="rr-search-group-head">
+              <h2>Artistas no RiffReview ({artistasFiltrados.length})</h2>
+              <div className="rr-search-subfilters">
+                {generosArtistas.length > 0 && (
+                  <select
+                    className="rr-filter-select"
+                    value={filtroGeneroArtista}
+                    onChange={(e) => setFiltroGeneroArtista(e.target.value)}
+                    aria-label="Filtrar artistas por gênero"
+                  >
+                    <option value="">Todos os gêneros</option>
+                    {generosArtistas.map((g) => (
+                      <option key={g} value={g}>
+                        {g}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {estaLogado && (
+                  <button
+                    type="button"
+                    className={`rr-filter-chip ${apenasArtistasSeguidos ? 'active' : ''}`}
+                    onClick={() => setApenasArtistasSeguidos((v) => !v)}
+                  >
+                    Artistas que sigo
+                  </button>
+                )}
+              </div>
+            </div>
+            {artistasFiltrados.length === 0 ? (
+              <p className="rr-muted">Nenhum artista local encontrado com esses filtros.</p>
             ) : (
               <div className="rr-search-list">
-                {resultados.artistas.map((art) => (
+                {artistasFiltrados.map((art) => (
                   <button
                     key={art.id}
                     type="button"
@@ -319,15 +376,37 @@ export function SearchPage({
             </div>
           )}
 
-          {/* Perfis pessoais */}
+          {/* Perfis pessoais (RF13: filtro por amigos, seguindo, seguidores, não sigo) */}
           {mostrar('pessoas') && (
             <div className="rr-search-group">
-            <h2>Perfis pessoais ({resultados.usuarios.length})</h2>
-            {resultados.usuarios.length === 0 ? (
-              <p className="rr-muted">Nenhum perfil encontrado.</p>
+            <div className="rr-search-group-head">
+              <h2>Perfis pessoais ({pessoasFiltradas.length})</h2>
+              {estaLogado && (
+                <div className="rr-search-subfilters" role="group" aria-label="Filtrar pessoas">
+                  {[
+                    ['todos', 'Todos'],
+                    ['amigos', 'Amigos'],
+                    ['seguindo', 'Seguindo'],
+                    ['seguidores', 'Me seguem'],
+                    ['nao_segue', 'Não sigo'],
+                  ].map(([valor, rotulo]) => (
+                    <button
+                      key={valor}
+                      type="button"
+                      className={`rr-filter-chip ${filtroPessoa === valor ? 'active' : ''}`}
+                      onClick={() => setFiltroPessoa(valor)}
+                    >
+                      {rotulo}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            {pessoasFiltradas.length === 0 ? (
+              <p className="rr-muted">Nenhum perfil encontrado com esses filtros.</p>
             ) : (
               <div className="rr-search-list">
-                {resultados.usuarios.map((user) => (
+                {pessoasFiltradas.map((user) => (
                   <button
                     key={user.id}
                     type="button"

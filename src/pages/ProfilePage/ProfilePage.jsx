@@ -137,25 +137,41 @@ export function ProfilePage({ userId, onAbrirCard, navegar, versaoFeed }) {
               <strong>{avaliacoes.length}</strong> {avaliacoes.length === 1 ? 'avaliação' : 'avaliações'}
             </span>
             {rede && (
-              <span>
+              <button
+                type="button"
+                className={styles.numeroBotao}
+                onClick={() => navegar('conexoes', { userId: pessoa.id, secao: 'seguidores' })}
+              >
                 <strong>{rede.seguidores.length}</strong> {rede.seguidores.length === 1 ? 'seguidor' : 'seguidores'}
-              </span>
+              </button>
             )}
             {(ehDono || rede) && (
-              <span>
+              <button
+                type="button"
+                className={styles.numeroBotao}
+                onClick={() => navegar('conexoes', { userId: pessoa.id, secao: 'seguindo' })}
+              >
                 <strong>{ehDono ? totalSeguindo : rede.seguindo.length + rede.artistas.length}</strong> seguindo
-              </span>
+              </button>
             )}
             {rede && (
-              <span>
+              <button
+                type="button"
+                className={styles.numeroBotao}
+                onClick={() => navegar('conexoes', { userId: pessoa.id, secao: 'amigos' })}
+              >
                 <strong>{amigos.length}</strong> {amigos.length === 1 ? 'amigo' : 'amigos'}
-              </span>
+              </button>
             )}
             {!ehDono && usuario && rede && amigosEmComum.length > 0 && (
-              <span>
+              <button
+                type="button"
+                className={styles.numeroBotao}
+                onClick={() => navegar('conexoes', { userId: pessoa.id, secao: 'comum' })}
+              >
                 <strong>{amigosEmComum.length}</strong>{' '}
                 {amigosEmComum.length === 1 ? 'amigo em comum' : 'amigos em comum'}
-              </span>
+              </button>
             )}
           </div>
           {bio && <p className={styles.bio}>{bio}</p>}

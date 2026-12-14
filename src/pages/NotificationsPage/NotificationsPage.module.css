@@ -1,0 +1,82 @@
+.pagina {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.topo h1 {
+  margin: 0 0 4px;
+  font-size: 1.45rem;
+}
+
+.subtitulo {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--neutro-texto-2);
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.item {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--neutro-borda);
+  background: var(--neutro-branco);
+  color: var(--neutro-preto);
+  transition: border-color 0.15s ease;
+}
+
+.item:hover {
+  border-color: var(--verde-600);
+}
+
+.naoLida {
+  background: var(--verde-100);
+  border-color: var(--verde-600);
+}
+
+.iconeWrap {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--neutro-fundo);
+  color: var(--verde-texto);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.texto {
+  flex: 1;
+  font-size: 0.94rem;
+  line-height: 1.4;
+}
+
+.ponto {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--verde-600);
+  flex-shrink: 0;
+}

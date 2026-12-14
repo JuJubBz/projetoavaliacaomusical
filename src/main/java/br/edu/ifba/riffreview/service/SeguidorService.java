@@ -60,6 +60,13 @@ public class SeguidorService implements SeguidorIService {
     }
 
     @Override
+    @Transactional
+    public void removerSeguidor(Long seguidorId, Long usuarioLogadoId) {
+        seguidorRepository.findBySeguidorIdAndSeguidoId(seguidorId, usuarioLogadoId)
+                .ifPresent(seguidorRepository::delete);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<UsuarioPublicoDTO> listarSeguindo(Long usuarioId) {
         buscarUsuario(usuarioId);

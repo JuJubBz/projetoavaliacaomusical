@@ -207,6 +207,23 @@ export function SocialProvider({ children }) {
     [eu, rede, marcarNaRede, atualizar],
   );
 
+  /** RF27 · Remove um seguidor da lista de seguidores do usuário logado. */
+  const removerSeguidor = useCallback(
+    async (seguidorId) => {
+      if (!eu) return;
+      if (rede) {
+        marcarNaRede('seguidores', seguidorId, false);
+        try {
+          await dados.removerSeguidor(seguidorId);
+        } catch (erro) {
+          marcarNaRede('seguidores', seguidorId, true);
+          throw erro;
+        }
+      }
+    },
+    [eu, rede, marcarNaRede],
+  );
+
   const totalSeguindo = !eu
     ? 0
     : rede
@@ -516,6 +533,7 @@ export function SocialProvider({ children }) {
     meSegue,
     ehAmigo,
     alternarSeguir,
+    removerSeguidor,
     totalSeguindo,
     segueArtista,
     alternarSeguirArtista,

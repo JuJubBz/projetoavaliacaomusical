@@ -12,6 +12,9 @@ public interface SeguidorIService {
 
     void deixarDeSeguirUsuario(Long seguidoId, Long usuarioLogadoId);
 
+    /** RF27 · Remove um seguidor da lista do usuário autenticado. */
+    void removerSeguidor(Long seguidorId, Long usuarioLogadoId);
+
     List<UsuarioPublicoDTO> listarSeguindo(Long usuarioId);
 
     List<UsuarioPublicoDTO> listarSeguidores(Long usuarioId);

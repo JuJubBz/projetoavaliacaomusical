@@ -2,8 +2,8 @@ import { nomePublico } from '../../utils/formatar';
 import { Bell, Plus, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useNotificacoes } from '../../context/NotificacoesContext';
 import { useSocial } from '../../context/SocialContext';
-import { useUi } from '../../context/UiContext';
 import { api } from '../../services/api';
 import { Avatar } from '../Avatar/Avatar';
 import { Logo } from '../Logo/Logo';
@@ -17,7 +17,7 @@ import styles from './Header.module.css';
 export function Header({ rotaAtual, navegar, onBuscar }) {
   const { usuario, estaLogado, exigirLogin, sair } = useAuth();
   const { perfil } = useSocial();
-  const { avisar } = useUi();
+  const { naoLidas } = useNotificacoes();
   const [termo, setTermo] = useState('');
   const [sugestoes, setSugestoes] = useState(null);
   const [sugestoesAbertas, setSugestoesAbertas] = useState(false);
@@ -90,8 +90,8 @@ export function Header({ rotaAtual, navegar, onBuscar }) {
 
   const avaliar = () => exigirLogin(() => navegar('criar'), 'avaliar');
 
-  // As notificações (E1) entram na próxima etapa
-  const abrirNotificacoes = () => avisar('As notificações chegam na próxima etapa.');
+  // RF32: abre a Central de notificações (E1)
+  const abrirNotificacoes = () => navegar('notificacoes');
 
   const irPara = (pagina, params) => {
     setMenuAberto(false);
@@ -191,9 +191,14 @@ export function Header({ rotaAtual, navegar, onBuscar }) {
             <Search size={22} />
           </button>
           {estaLogado ? (
-            <button type="button" className={styles.icone} onClick={abrirNotificacoes} aria-label="Notificações, 3 não lidas">
+            <button
+              type="button"
+              className={styles.icone}
+              onClick={abrirNotificacoes}
+              aria-label={`Notificações, ${naoLidas} não lidas`}
+            >
               <Bell size={22} />
-              <span className={styles.ponto} aria-hidden="true" />
+              {naoLidas > 0 && <span className={styles.ponto} aria-hidden="true" />}
             </button>
           ) : (
             <button type="button" className={styles.entrarCelular} onClick={() => navegar('entrar')}>
@@ -209,9 +214,14 @@ export function Header({ rotaAtual, navegar, onBuscar }) {
               <button type="button" className="btn btn-primary" onClick={avaliar}>
                 <Plus size={16} aria-hidden="true" /> Avaliar
               </button>
-              <button type="button" className={styles.sino} onClick={abrirNotificacoes} aria-label="Notificações, 3 não lidas">
+              <button
+                type="button"
+                className={styles.sino}
+                onClick={abrirNotificacoes}
+                aria-label={`Notificações, ${naoLidas} não lidas`}
+              >
                 <Bell size={24} />
-                <span className={styles.contagem}>3</span>
+                {naoLidas > 0 && <span className={styles.contagem}>{naoLidas}</span>}
               </button>
               <div className={styles.menuEnvoltorio} ref={menuRef}>
                 <button

@@ -1,6 +1,5 @@
 import { Bell, Compass, House, LayoutGrid, LogIn, Plus, User, UserPlus } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { useUi } from '../../context/UiContext';
 import styles from './BottomNav.module.css';
 
 /**
@@ -10,7 +9,6 @@ import styles from './BottomNav.module.css';
  */
 export function BottomNav({ rotaAtual, navegar }) {
   const { usuario, estaLogado, exigirLogin } = useAuth();
-  const { avisar } = useUi();
 
   const item = (ativo, Icone, rotulo, onClick) => (
     <button
@@ -41,7 +39,7 @@ export function BottomNav({ rotaAtual, navegar }) {
       </button>
 
       {estaLogado
-        ? item(false, Bell, 'Notificações', () => avisar('As notificações chegam na próxima etapa.'))
+        ? item(rotaAtual === 'notificacoes', Bell, 'Notificações', () => navegar('notificacoes'))
         : item(false, LogIn, 'Entrar', () => navegar('entrar'))}
 
       {estaLogado

@@ -572,6 +572,11 @@ export function seguirUsuario(id, seguir) {
   return seguir ? api.seguirUsuario(id) : api.deixarDeSeguirUsuario(id);
 }
 
+/** RF27 · Remove um seguidor da conta autenticada. */
+export function removerSeguidor(seguidorId) {
+  return api.removerSeguidor(seguidorId);
+}
+
 export function seguirArtista(id, seguir) {
   return seguir ? api.seguirArtista(id) : api.deixarDeSeguirArtista(id);
 }

@@ -37,6 +37,13 @@ public class SeguidorController {
         return ResponseEntity.noContent().build();
     }
 
+    /** RF27 · Remove alguém da própria lista de seguidores. */
+    @DeleteMapping("/usuarios/me/seguidores/{seguidorId}")
+    public ResponseEntity<Void> removerSeguidor(@PathVariable Long seguidorId, @AuthenticationPrincipal Long usuarioLogadoId) {
+        seguidorService.removerSeguidor(seguidorId, usuarioLogadoId);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/usuarios/{id}/seguindo")
     public ResponseEntity<List<UsuarioPublicoDTO>> listarSeguindo(@PathVariable Long id) {
         return ResponseEntity.ok(seguidorService.listarSeguindo(id));

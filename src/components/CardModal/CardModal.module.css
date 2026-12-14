@@ -441,7 +441,7 @@
   text-align: left;
 }
 
-.caixaVisitante span {
+.caixaVisitante > span:last-child {
   flex: 1;
   height: 44px;
   padding: 0 14px;

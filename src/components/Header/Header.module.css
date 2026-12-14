@@ -152,8 +152,8 @@
     font-weight: 700;
     padding: 2px 8px;
     border-radius: 999px;
-    background: var(--verde-suave, #dcfce7);
-    color: var(--verde-600);
+    background: var(--verde-100);
+    color: var(--verde-texto);
     flex-shrink: 0;
   }
 

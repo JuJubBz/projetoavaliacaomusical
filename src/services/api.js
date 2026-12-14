@@ -121,6 +121,7 @@ export const api = {
   buscarRede: (usuarioId) => request(`/usuarios/${usuarioId}/rede`),
   seguirUsuario: (id) => request(`/usuarios/${id}/seguir`, { method: 'POST' }),
   deixarDeSeguirUsuario: (id) => request(`/usuarios/${id}/seguir`, { method: 'DELETE' }),
+  removerSeguidor: (seguidorId) => request(`/usuarios/me/seguidores/${seguidorId}`, { method: 'DELETE' }),
   seguirArtista: (id) => request(`/artistas/${id}/seguir`, { method: 'POST' }),
   deixarDeSeguirArtista: (id) => request(`/artistas/${id}/seguir`, { method: 'DELETE' }),
 

@@ -4,6 +4,7 @@ import { CardModal } from './components/CardModal/CardModal';
 import { Header } from './components/Header/Header';
 import { LoginModal } from './components/LoginModal/LoginModal';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { NotificacoesProvider } from './context/NotificacoesContext';
 import { SocialProvider, useSocial } from './context/SocialContext';
 import { TemaProvider } from './context/TemaContext';
 import { UiProvider } from './context/UiContext';
@@ -12,9 +13,11 @@ import { CadastroPage } from './pages/Auth/CadastroPage';
 import { LoginPage } from './pages/Auth/LoginPage';
 import { OnboardingPage } from './pages/Auth/OnboardingPage';
 import { ConfiguracoesPage } from './pages/ConfiguracoesPage/ConfiguracoesPage';
+import { ConnectionsPage } from './pages/ConnectionsPage/ConnectionsPage';
 import { CreateReviewPage } from './pages/CreateReviewPage/CreateReviewPage';
 import { ExplorePage } from './pages/ExplorePage/ExplorePage';
 import { HomePage } from './pages/HomePage/HomePage';
+import { NotificationsPage } from './pages/NotificationsPage/NotificationsPage';
 import { ProfilePage } from './pages/ProfilePage/ProfilePage';
 import { SearchPage } from './pages/SearchPage/SearchPage';
 import { TermosPage } from './pages/TermosPage/TermosPage';
@@ -128,7 +131,7 @@ function RiffReviewApp() {
   const precisaOnboarding = Boolean(usuario && perfil?.onboardingConcluido === false);
   let pagina = precisaOnboarding ? 'onboarding' : rota.pagina;
   if (usuario && !precisaOnboarding && PAGINAS_DE_CONTA.includes(pagina)) pagina = 'inicio';
-  if (!usuario && ['onboarding', 'criar', 'configuracoes'].includes(pagina)) pagina = 'entrar';
+  if (!usuario && ['onboarding', 'criar', 'configuracoes', 'notificacoes'].includes(pagina)) pagina = 'entrar';
 
   const renderPagina = () => {
     switch (pagina) {
@@ -155,6 +158,16 @@ function RiffReviewApp() {
         return (
           <ProfilePage userId={rota.params.userId} onAbrirCard={abrirCard} navegar={navegar} versaoFeed={versaoFeed} />
         );
+      case 'conexoes':
+        return (
+          <ConnectionsPage
+            userId={rota.params.userId || usuario?.id}
+            abaInicial={rota.params.secao}
+            navegar={navegar}
+          />
+        );
+      case 'notificacoes':
+        return <NotificationsPage navegar={navegar} onAbrirCard={abrirCard} />;
       case 'artista':
         return (
           <ArtistPage
@@ -270,9 +283,11 @@ export default function App() {
     <TemaProvider>
       <AuthProvider>
         <SocialProvider>
-          <UiProvider>
-            <RiffReviewApp />
-          </UiProvider>
+          <NotificacoesProvider>
+            <UiProvider>
+              <RiffReviewApp />
+            </UiProvider>
+          </NotificacoesProvider>
         </SocialProvider>
       </AuthProvider>
     </TemaProvider>
