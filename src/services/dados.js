@@ -7,7 +7,7 @@
  *
  * O que for criado, editado ou excluído no modo de exemplo fica salvo no navegador (localStorage).
  */
-import { ORIGEM_API, api, definirToken } from './api';
+import { ORIGEM_API, api, definirToken, servidorResponde, temSessaoNaApi } from './api';
 import { dataUrlParaBlob } from '../utils/foto';
 import { nomePublico } from '../utils/formatar';
 import { ARTISTAS, ARTISTAS_SUGERIDOS, AVALIACOES, CONTA_DEMO, OBRAS, USUARIOS } from '../data/exemplo';
@@ -15,10 +15,77 @@ import { ARTISTAS, ARTISTAS_SUGERIDOS, AVALIACOES, CONTA_DEMO, OBRAS, USUARIOS }
 const CHAVE_ALTERACOES = 'riffreview_exemplo_alteracoes';
 const CHAVE_CONTAS = 'riffreview_contas_locais';
 
+/* ---------- conexão com o servidor e modo de exemplo ----------
+ *
+ * Quando uma chamada não chega ao servidor (desligado, acordando no Render, internet caiu),
+ * o app passa a usar os dados de exemplo. Enquanto isso, confere a cada 15 s se a API voltou;
+ * quando volta, sai do modo de exemplo e avisa as telas (useConexao) para recarregarem.
+ */
+
+const INTERVALO_VERIFICACAO = 15000;
+
 let modoExemplo = false;
+// Sobe a cada vez que o servidor volta; as telas usam para saber que precisam recarregar
+let conexao = { semServidor: false, versao: 0 };
+const ouvintesConexao = new Set();
+let verificador = null;
+let verificando = null;
 
 export function estaEmModoExemplo() {
   return modoExemplo;
+}
+
+/** Para o useConexao (useSyncExternalStore): avisa quando entra ou sai do modo de exemplo. */
+export function ouvirConexao(ouvinte) {
+  ouvintesConexao.add(ouvinte);
+  return () => ouvintesConexao.delete(ouvinte);
+}
+
+export function estadoConexao() {
+  return conexao;
+}
+
+function mudarConexao(semServidor) {
+  if (modoExemplo === semServidor) return;
+  modoExemplo = semServidor;
+  conexao = { semServidor, versao: conexao.versao + (semServidor ? 0 : 1) };
+  ouvintesConexao.forEach((ouvinte) => ouvinte());
+}
+
+function entrarEmModoExemplo() {
+  mudarConexao(true);
+  if (!verificador && typeof window !== 'undefined') {
+    verificador = setInterval(verificarServidor, INTERVALO_VERIFICACAO);
+  }
+}
+
+/** Pergunta se a API voltou. Usado pelo relógio de 15 s e pelo botão "Tentar agora". */
+export function verificarServidor() {
+  if (!modoExemplo) return Promise.resolve(true);
+  // Evita duas verificações ao mesmo tempo
+  if (!verificando) {
+    verificando = servidorResponde()
+      .then((voltou) => {
+        if (voltou) {
+          clearInterval(verificador);
+          verificador = null;
+          mudarConexao(false);
+        }
+        return voltou;
+      })
+      .finally(() => {
+        verificando = null;
+      });
+  }
+  return verificando;
+}
+
+// Voltou a internet ou a pessoa voltou para a aba: confere na hora, sem esperar os 15 s
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => verificarServidor());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') verificarServidor();
+  });
 }
 
 /** Erro sem status HTTP = o fetch nem chegou ao servidor. */
@@ -26,14 +93,57 @@ export function ehErroDeConexao(erro) {
   return !erro || erro.status === undefined;
 }
 
+function erroSemConexao() {
+  // Sem "status", como os outros erros de conexão
+  return new Error('Sem conexão com o servidor. Tente de novo em instantes.');
+}
+
+/**
+ * Leitura: tenta a API; se ela não responder, usa os dados de exemplo.
+ * No modo de exemplo vai direto para a reserva (a volta é cuidada pelo verificarServidor).
+ */
 async function comReserva(chamadaApi, reserva) {
   if (modoExemplo) return reserva();
   try {
     return await chamadaApi();
   } catch (erro) {
     if (!ehErroDeConexao(erro)) throw erro;
-    modoExemplo = true;
+    entrarEmModoExemplo();
     return reserva();
+  }
+}
+
+/**
+ * Login e cadastro: sempre tentam a API primeiro, mesmo no modo de exemplo
+ * (o servidor pode ter acabado de voltar). Sem conexão, usam as contas de exemplo.
+ */
+async function tentandoApi(chamadaApi, reserva) {
+  try {
+    const resultado = await chamadaApi();
+    mudarConexao(false);
+    return resultado;
+  } catch (erro) {
+    if (!ehErroDeConexao(erro)) throw erro;
+    entrarEmModoExemplo();
+    return reserva();
+  }
+}
+
+/**
+ * Gravação (criar, editar, excluir, salvar perfil). Quem entrou com uma conta do banco nunca
+ * grava só no navegador: sem conexão, dá erro e nada se perde em silêncio.
+ * Contas de exemplo e contas locais continuam gravando no navegador.
+ */
+async function gravando(chamadaApi, reserva) {
+  if (!temSessaoNaApi()) return comReserva(chamadaApi, reserva);
+  try {
+    const resultado = await chamadaApi();
+    mudarConexao(false);
+    return resultado;
+  } catch (erro) {
+    if (!ehErroDeConexao(erro)) throw erro;
+    entrarEmModoExemplo();
+    throw erroSemConexao();
   }
 }
 
@@ -152,7 +262,7 @@ export function listarAvaliacoesDaObra(obraId) {
 }
 
 export function criarAvaliacao({ obra, nota, texto, imagemUrl }, usuario) {
-  return comReserva(
+  return gravando(
     async () => {
       let obraId = obra.id;
       // Obra vinda da busca do Deezer ainda não existe no banco: importa antes
@@ -202,7 +312,7 @@ export function criarAvaliacao({ obra, nota, texto, imagemUrl }, usuario) {
  * imagemUrl: undefined mantém a imagem, null volta para a capa da obra, data URL troca por uma nova.
  */
 export function atualizarAvaliacao(avaliacao, { nota, texto, imagemUrl }, _usuario) {
-  return comReserva(
+  return gravando(
     async () => {
       // null no corpo = não mexer; "" = tirar a imagem
       const imagem = imagemUrl === undefined ? null : await guardarImagem(imagemUrl);
@@ -223,7 +333,7 @@ export function atualizarAvaliacao(avaliacao, { nota, texto, imagemUrl }, _usuar
 }
 
 export function excluirAvaliacao(avaliacao, _usuario) {
-  return comReserva(
+  return gravando(
     () => api.excluirAvaliacao(avaliacao.id),
     async () => {
       const alteracoes = lerAlteracoes();
@@ -259,7 +369,7 @@ export function buscarObra(id) {
 }
 
 export function cadastrarObraManual(dados) {
-  return comReserva(
+  return gravando(
     () => api.cadastrarObraManual(dados),
     async () => ({ ...dados, id: `manual-${Date.now()}`, ano: dados.anoLancamento, cor: '#2e4a3b' }),
   );
@@ -325,7 +435,7 @@ async function entrarNaApi(email, senha) {
 }
 
 export function entrar(email, senha) {
-  return comReserva(
+  return tentandoApi(
     () => entrarNaApi(email, senha),
     async () => {
       const emailNormal = email.trim().toLowerCase();
@@ -334,14 +444,16 @@ export function entrar(email, senha) {
         return { id: demo.id, nome: demo.nome, email: demo.email, bio: demo.bio, origem: 'exemplo' };
       }
       const conta = lerContasLocais().find((c) => c.email === emailNormal);
-      if (!conta || conta.senhaHash !== (await hashSenha(senha))) throw erroCredenciais();
+      // Conta que não existe neste navegador: provavelmente é do banco, e o servidor não respondeu
+      if (!conta) throw erroSemConexao();
+      if (conta.senhaHash !== (await hashSenha(senha))) throw erroCredenciais();
       return { id: conta.id, nome: conta.nome, email: conta.email, origem: 'local' };
     },
   );
 }
 
 export function cadastrar({ nome, email, senha, aceitarTermos }) {
-  return comReserva(
+  return tentandoApi(
     // Depois do cadastro já faz o login, para o onboarding poder salvar o perfil com o token
     async () => {
       await api.cadastrarUsuario({ nome, email, senha, aceitarTermos });
@@ -394,7 +506,7 @@ export function erroDaSenha(senha) {
 }
 
 export function alterarEmail(usuario, novoEmail, senhaAtual) {
-  return comReserva(
+  return gravando(
     async () => normalizarUsuario(await api.alterarEmail(novoEmail, senhaAtual)),
     () =>
       mexerNaContaLocal(usuario, senhaAtual, (conta, contas) => {
@@ -410,7 +522,7 @@ export function alterarEmail(usuario, novoEmail, senhaAtual) {
 }
 
 export function alterarSenha(usuario, senhaAtual, novaSenha) {
-  return comReserva(
+  return gravando(
     () => api.alterarSenha(senhaAtual, novaSenha),
     () =>
       mexerNaContaLocal(usuario, senhaAtual, async (conta) => {
@@ -423,7 +535,7 @@ export function alterarSenha(usuario, senhaAtual, novaSenha) {
 
 /** Apaga a conta (no banco ou neste navegador). Depois disso a tela chama sair(). */
 export function excluirConta(usuario, senha) {
-  return comReserva(
+  return gravando(
     () => api.excluirConta(senha),
     () =>
       mexerNaContaLocal(usuario, senha, (conta, contas) => {
@@ -517,7 +629,7 @@ export function listarAvaliacoesDoAutor(autorId) {
  * username, foto, generos (lista) e os favoritos, guardados como listas de ids ("12,15,7").
  */
 export function atualizarPerfil(usuario, campos) {
-  return comReserva(
+  return gravando(
     async () => {
       // Parte dos dados completos (/me): o perfil público não traz o nome do cadastro
       const atual = await api.buscarMeuPerfil();

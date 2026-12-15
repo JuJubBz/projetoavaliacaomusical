@@ -2,13 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { BottomNav } from './components/BottomNav/BottomNav';
 import { CardModal } from './components/CardModal/CardModal';
 import { usePresenca } from './hooks/usePresenca';
+import { useConexao } from './hooks/useConexao';
+import { AvisoConexao } from './components/AvisoConexao/AvisoConexao';
 import { Header } from './components/Header/Header';
 import { LoginModal } from './components/LoginModal/LoginModal';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { NotificacoesProvider } from './context/NotificacoesContext';
 import { SocialProvider, useSocial } from './context/SocialContext';
 import { TemaProvider } from './context/TemaContext';
-import { UiProvider } from './context/UiContext';
+import { UiProvider, useUi } from './context/UiContext';
 import { ArtistPage } from './pages/ArtistPage/ArtistPage';
 import { CadastroPage } from './pages/Auth/CadastroPage';
 import { LoginPage } from './pages/Auth/LoginPage';
@@ -67,6 +69,15 @@ function RiffReviewApp() {
   // { avaliacao, lista, focarComentarios }
   const [card, setCard] = useState(null);
   const [versaoFeed, setVersaoFeed] = useState(0);
+  const { avisar } = useUi();
+  const { versao: versaoConexao } = useConexao();
+
+  // O servidor voltou depois de uma queda: recarrega as telas com os dados do banco
+  useEffect(() => {
+    if (versaoConexao === 0) return;
+    setVersaoFeed((v) => v + 1);
+    avisar('Conectado ao servidor de novo.');
+  }, [versaoConexao]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const carregarCardDaUrl = useCallback((cardId) => {
     if (!cardId) {
@@ -237,6 +248,7 @@ function RiffReviewApp() {
   return (
     <div className="rr-app">
       <Header rotaAtual={pagina} navegar={navegar} onBuscar={(termo) => navegar('busca', { termo })} />
+      <AvisoConexao />
 
       <main className={`app-main ${semBarra ? 'app-main--sem-barra' : ''}`}>
         {/* key: a página nova entra com animação ao trocar de tela */}

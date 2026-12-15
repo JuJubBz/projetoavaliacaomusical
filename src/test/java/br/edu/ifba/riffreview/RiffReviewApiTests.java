@@ -163,6 +163,13 @@ class RiffReviewApiTests {
     }
 
     @Test
+    void statusRespondeSemToken() throws Exception {
+        mockMvcComSeguranca().perform(get("/api/status"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ok"));
+    }
+
+    @Test
     void imagemInexistenteRetorna404() throws Exception {
         mockMvcComSeguranca().perform(get("/api/imagens/nao-existe"))
                 .andExpect(status().isNotFound());

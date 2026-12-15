@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { EVENTO_SESSAO_EXPIRADA, definirToken } from '../services/api';
 import * as dados from '../services/dados';
+import { useConexao } from '../hooks/useConexao';
 
 const STORAGE_KEY = 'riffreview_usuario';
 const AuthContext = createContext(null);
@@ -94,6 +95,7 @@ export function AuthProvider({ children }) {
   // Só para contas da API; sem servidor, a sessão salva continua valendo.
   const usuarioId = usuario?.id;
   const daApi = Boolean(usuario && !usuario.origem);
+  const { versao: versaoConexao } = useConexao();
   useEffect(() => {
     if (!daApi) return undefined;
     let ativo = true;
@@ -112,7 +114,7 @@ export function AuthProvider({ children }) {
     return () => {
       ativo = false;
     };
-  }, [daApi, usuarioId]);
+  }, [daApi, usuarioId, versaoConexao]);
 
   // A API recusou o token (venceu ou é inválido): encerra a sessão e pede login de novo
   useEffect(() => {

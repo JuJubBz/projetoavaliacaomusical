@@ -3,7 +3,7 @@ import { AuthLayout } from '../../components/AuthLayout/AuthLayout';
 import { useAuth } from '../../context/AuthContext';
 import { useUi } from '../../context/UiContext';
 import { CONTA_DEMO } from '../../data/exemplo';
-import { estaEmModoExemplo } from '../../services/dados';
+import { useConexao } from '../../hooks/useConexao';
 import { CampoSenha } from './CampoSenha';
 import styles from './Auth.module.css';
 
@@ -92,7 +92,9 @@ export function LoginPage({ navegar }) {
 
 /** Aparece quando o back-end está desligado, para dar para testar o login. */
 export function DicaDemo() {
-  if (!estaEmModoExemplo()) return null;
+  // Some sozinha quando o servidor volta
+  const { semServidor } = useConexao();
+  if (!semServidor) return null;
   return (
     <p className={styles.demo}>
       Servidor desligado: usando dados de exemplo. Conta de teste: <strong>{CONTA_DEMO.email}</strong> /{' '}

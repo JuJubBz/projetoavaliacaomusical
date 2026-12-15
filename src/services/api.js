@@ -17,6 +17,11 @@ function lerToken() {
   }
 }
 
+/** true quando há uma sessão da API (alguém entrou com uma conta do banco). */
+export function temSessaoNaApi() {
+  return Boolean(lerToken());
+}
+
 /** Guarda (ou apaga, com null) o token JWT recebido no login. */
 export function definirToken(token) {
   try {
@@ -30,18 +35,42 @@ export function definirToken(token) {
 /** Endereço do servidor sem o "/api" (ex.: http://localhost:8080), para montar o link das imagens. */
 export const ORIGEM_API = API_BASE_URL.replace(/\/api\/?$/, '');
 
+/**
+ * O servidor está de pé? Qualquer resposta HTTP conta (até um erro); só falha de rede ou
+ * demora de mais de 5 s contam como fora do ar. Não passa pelo request() de propósito,
+ * para não mexer no token nem disparar "sessão expirada".
+ */
+export async function servidorResponde() {
+  const controle = new AbortController();
+  const limite = setTimeout(() => controle.abort(), 5000);
+  try {
+    await fetch(`${API_BASE_URL}/status`, { cache: 'no-store', signal: controle.signal });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(limite);
+  }
+}
+
 async function request(endpoint, options = {}) {
   const token = lerToken();
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
-    headers: {
-      // FormData (upload) define o próprio Content-Type, com o "boundary"
-      ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
-      // Token JWT nas rotas que gravam dados (RNF10)
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options.headers || {}),
-    },
-  });
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers: {
+        // FormData (upload) define o próprio Content-Type, com o "boundary"
+        ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+        // Token JWT nas rotas que gravam dados (RNF10)
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(options.headers || {}),
+      },
+    });
+  } catch {
+    // O fetch nem chegou ao servidor. Sem "status": é assim que o dados.js reconhece falta de conexão
+    throw new Error('Sem conexão com o servidor. Tente de novo em instantes.');
+  }
 
   // 401 = sem token, ou token vencido: a sessão local não vale mais
   if (response.status === 401) {

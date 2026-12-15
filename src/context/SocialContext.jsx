@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { COMENTARIOS, SEGUINDO_DEMO, USUARIOS, buscarUsuarioExemplo } from '../data/exemplo';
 import * as dados from '../services/dados';
 import { useAuth } from './AuthContext';
+import { useConexao } from '../hooks/useConexao';
 
 /**
  * Recursos sociais: seguir pessoas e artistas, amigos, votos Útil/Não útil e
@@ -132,6 +133,8 @@ export function SocialProvider({ children }) {
   // null = ainda carregando ou sem servidor: aí vale o que está salvo no navegador
   const [rede, setRede] = useState(null);
   const usaApi = Boolean(usuario && !usuario.origem);
+  // Quando o servidor volta de uma queda, recarrega quem eu sigo e os meus votos
+  const { versao: versaoConexao } = useConexao();
   const usuarioId = usuario?.id;
 
   useEffect(() => {
@@ -149,7 +152,7 @@ export function SocialProvider({ children }) {
     return () => {
       ativo = false;
     };
-  }, [usaApi, usuarioId]);
+  }, [usaApi, usuarioId, versaoConexao]);
 
   /** Liga ou desliga um id em rede.seguindo / rede.artistas. */
   const marcarNaRede = useCallback((campo, id, ligado) => {
@@ -295,7 +298,7 @@ export function SocialProvider({ children }) {
     return () => {
       ativo = false;
     };
-  }, [usaApi, usuarioId]);
+  }, [usaApi, usuarioId, versaoConexao]);
 
   /* ----- votos ----- */
   const votoDe = useCallback(
