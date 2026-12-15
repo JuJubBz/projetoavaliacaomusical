@@ -327,3 +327,55 @@
 .acoesOnboarding .btn-primary {
   min-width: 140px;
 }
+
+/* ---------------------------------------------------------------
+ * Movimento: cada passo do onboarding (e as telas de entrar/cadastro)
+ * entra em sequência: título, texto e depois o conteúdo.
+ * --------------------------------------------------------------- */
+.titulo {
+  animation: global(rr-aparecer) var(--dur-lenta) var(--curva-saida) both;
+}
+
+.subtitulo {
+  animation: global(rr-aparecer) var(--dur-lenta) var(--curva-saida) 50ms both;
+}
+
+.form,
+.foto,
+.chips,
+.artistas {
+  animation: global(rr-aparecer) var(--dur-lenta) var(--curva-saida) 100ms both;
+}
+
+/* Barras de progresso do onboarding enchem com transição */
+.barra {
+  transition: background-color var(--dur-lenta) var(--curva-saida);
+}
+
+.chip {
+  transition:
+    background-color var(--dur-media) var(--curva-saida),
+    border-color var(--dur-media) var(--curva-saida),
+    color var(--dur-media) ease,
+    transform var(--dur-rapida) var(--curva-saida);
+}
+
+.chip:active {
+  transform: scale(0.98);
+}
+
+.artista {
+  transition: transform var(--dur-rapida) var(--curva-saida);
+}
+
+.artista:active {
+  transform: scale(0.98);
+}
+
+.artistaCapa {
+  transition: outline-color var(--dur-media) ease, outline-offset var(--dur-media) ease-out;
+}
+
+.artistaSelecionado .artistaCapa {
+  outline-offset: 4px;
+}

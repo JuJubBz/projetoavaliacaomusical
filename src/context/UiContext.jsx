@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useRef, useState } from 'react';
 import { ConfirmModal } from '../components/ConfirmModal/ConfirmModal';
 import { Toast } from '../components/Toast/Toast';
+import { usePresenca } from '../hooks/usePresenca';
 
 /**
  * Avisos rápidos (F2) e modal de confirmação (F1), disponíveis para qualquer tela:
@@ -35,6 +36,10 @@ export function UiProvider({ children }) {
     [],
   );
 
+  // Ficam na tela mais um instante depois de fechar, para sair com animação
+  const confirmacaoNaTela = usePresenca(confirmacao);
+  const avisoNaTela = usePresenca(aviso);
+
   const responder = (resposta) => {
     confirmacao?.resolve(resposta);
     setConfirmacao(null);
@@ -43,17 +48,20 @@ export function UiProvider({ children }) {
   return (
     <UiContext.Provider value={{ avisar, confirmar }}>
       {children}
-      {confirmacao && (
+      {confirmacaoNaTela.valor && (
         <ConfirmModal
-          titulo={confirmacao.titulo}
-          texto={confirmacao.texto}
-          textoAcao={confirmacao.textoAcao}
-          perigo={confirmacao.perigo}
+          titulo={confirmacaoNaTela.valor.titulo}
+          texto={confirmacaoNaTela.valor.texto}
+          textoAcao={confirmacaoNaTela.valor.textoAcao}
+          perigo={confirmacaoNaTela.valor.perigo}
+          saindo={confirmacaoNaTela.saindo}
           onConfirmar={() => responder(true)}
           onCancelar={() => responder(false)}
         />
       )}
-      {aviso && <Toast key={aviso.id} {...aviso} onFechar={fecharAviso} />}
+      {avisoNaTela.valor && (
+        <Toast key={avisoNaTela.valor.id} {...avisoNaTela.valor} saindo={avisoNaTela.saindo} onFechar={fecharAviso} />
+      )}
     </UiContext.Provider>
   );
 }

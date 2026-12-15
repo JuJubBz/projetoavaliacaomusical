@@ -34,6 +34,7 @@ import styles from './CardModal.module.css';
  */
 export function CardModal({
   avaliacao,
+  saindo = false,
   focarComentarios = false,
   anterior,
   proxima,
@@ -155,7 +156,10 @@ export function CardModal({
   };
 
   return (
-    <div className={styles.fundo} onMouseDown={(e) => e.target === e.currentTarget && onFechar()}>
+    <div
+      className={`${styles.fundo} ${saindo ? styles.saindo : ''}`}
+      onMouseDown={(e) => e.target === e.currentTarget && onFechar()}
+    >
       {anterior && (
         <button
           type="button"
@@ -189,7 +193,8 @@ export function CardModal({
           <X size={20} />
         </button>
 
-        <div className={styles.principal}>
+        {/* key: ao passar para outro card (setas), o conteúdo troca com um esmaecer */}
+        <div key={avaliacao.id} className={styles.principal}>
           <div className={styles.colunaCapa}>
             <Capa url={avaliacao.obraCapaUrl} cor={avaliacao.obraCor} alt={`Capa de ${avaliacao.obraTitulo}`} className={styles.capa} />
             <Player url={avaliacao.obraTrechoAudioUrl} faixa={avaliacao.obraFaixa || avaliacao.obraTitulo} artista={avaliacao.artistaNome} />

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BottomNav } from './components/BottomNav/BottomNav';
 import { CardModal } from './components/CardModal/CardModal';
+import { usePresenca } from './hooks/usePresenca';
 import { Header } from './components/Header/Header';
 import { LoginModal } from './components/LoginModal/LoginModal';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -122,6 +123,9 @@ function RiffReviewApp() {
   const irParaPerfil = (userId) => navegar('perfil', { userId });
   const avaliarObra = (obraId, obraInicial) => navegar('criar', { obraId, obraInicial });
 
+  // Ao fechar, o card fica mais um instante na tela para sair com animação
+  const cardNaTela = usePresenca(card);
+
   // Vizinhos na grade de onde o card foi aberto (setas do C1)
   const indice = card ? card.lista.findIndex((a) => a.id === card.avaliacao.id) : -1;
   const anterior = indice > 0 ? card.lista[indice - 1] : null;
@@ -234,14 +238,20 @@ function RiffReviewApp() {
     <div className="rr-app">
       <Header rotaAtual={pagina} navegar={navegar} onBuscar={(termo) => navegar('busca', { termo })} />
 
-      <main className={`app-main ${semBarra ? 'app-main--sem-barra' : ''}`}>{renderPagina()}</main>
+      <main className={`app-main ${semBarra ? 'app-main--sem-barra' : ''}`}>
+        {/* key: a página nova entra com animação ao trocar de tela */}
+        <div key={pagina} className="app-pagina">
+          {renderPagina()}
+        </div>
+      </main>
 
       {!semBarra && <BottomNav rotaAtual={pagina} navegar={navegar} />}
 
-      {card && (
+      {cardNaTela.valor && (
         <CardModal
-          avaliacao={card.avaliacao}
-          focarComentarios={card.focarComentarios}
+          avaliacao={cardNaTela.valor.avaliacao}
+          saindo={cardNaTela.saindo}
+          focarComentarios={cardNaTela.valor.focarComentarios}
           anterior={anterior}
           proxima={proxima}
           onNavegarCard={(av, opcoes) => abrirCard(av, opcoes)}

@@ -309,3 +309,8 @@ button.favorito:hover .favoritoNome {
   border-color: var(--verde-600);
   color: var(--texto-sobre-cor);
 }
+
+/* Movimento: o sublinhado da aba ativa aparece suave */
+.abaAtiva {
+  animation: global(rr-surgir) var(--dur-media) ease-out both;
+}

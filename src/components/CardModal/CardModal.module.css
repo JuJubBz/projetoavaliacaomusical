@@ -568,3 +568,157 @@
     border-radius: 0 0 20px 20px;
   }
 }
+
+/* ---------------------------------------------------------------
+ * Movimento
+ * Celular: o card sobe de baixo, como uma folha. Computador: o fundo escurece
+ * e a janela cresce um pouco enquanto aparece. Ao fechar, o caminho inverso.
+ * --------------------------------------------------------------- */
+.fundo {
+  animation: global(rr-surgir) var(--dur-media) ease-out both;
+}
+
+.janela {
+  animation: cardSubir var(--dur-lenta) var(--curva-saida) both;
+}
+
+.saindo {
+  pointer-events: none;
+  animation: global(rr-sumir) var(--dur-media) var(--curva-entrada) both;
+}
+
+.saindo .janela {
+  animation: cardDescer var(--dur-media) var(--curva-entrada) both;
+}
+
+/* Troca de card pelas setas */
+.principal {
+  animation: global(rr-surgir) var(--dur-media) ease-out both;
+}
+
+@keyframes cardSubir {
+  from {
+    transform: translateY(48px);
+    opacity: 0;
+  }
+}
+
+@keyframes cardDescer {
+  to {
+    transform: translateY(48px);
+    opacity: 0;
+  }
+}
+
+@media (min-width: 768px) {
+  .janela {
+    animation-name: cardCrescer;
+  }
+
+  .saindo .janela {
+    animation-name: cardEncolher;
+  }
+
+  .seta {
+    transition:
+      transform var(--dur-rapida) var(--curva-saida),
+      box-shadow var(--dur-media) var(--curva-saida);
+    animation: global(rr-surgir) var(--dur-lenta) ease-out both;
+  }
+
+  .seta:hover {
+    transform: translateY(-50%) scale(1.03);
+  }
+
+  .seta:active {
+    transform: translateY(-50%) scale(0.98);
+  }
+
+  /* Fechar: só escurece o fundo ao passar o mouse */
+  .fechar {
+    transition: background-color var(--dur-rapida) ease;
+  }
+
+  .fechar:hover {
+    background: var(--neutro-borda);
+  }
+}
+
+@keyframes cardCrescer {
+  from {
+    transform: translateY(16px) scale(0.97);
+    opacity: 0;
+  }
+}
+
+@keyframes cardEncolher {
+  to {
+    transform: translateY(8px) scale(0.98);
+    opacity: 0;
+  }
+}
+
+/* Votos: cor e borda mudam suave; o ícone dá um pulinho ao marcar */
+.voto {
+  transition:
+    background-color var(--dur-rapida) ease,
+    border-color var(--dur-rapida) ease,
+    color var(--dur-rapida) ease,
+    transform var(--dur-rapida) var(--curva-saida);
+}
+
+.voto:active {
+  transform: scale(0.98);
+}
+
+.votoAtivo svg {
+  animation: global(rr-pulsar) var(--dur-media) ease-out;
+}
+
+/* Menus (três pontinhos do card e dos comentários) */
+.menu {
+  transform-origin: top right;
+  animation: global(rr-menu-abrir) var(--dur-media) var(--curva-saida) both;
+}
+
+.menu button {
+  transition: background-color var(--dur-rapida) ease;
+}
+
+/* Comentários: os novos entram deslizando; a curtida pulsa */
+.fio {
+  animation: global(rr-aparecer) var(--dur-lenta) var(--curva-saida) both;
+}
+
+.resposta {
+  animation: global(rr-aparecer) var(--dur-lenta) var(--curva-saida) both;
+}
+
+.curtirComentario svg {
+  transition: transform var(--dur-rapida) var(--curva-saida), color var(--dur-rapida) ease, fill var(--dur-rapida) ease;
+}
+
+.curtirComentario:active svg {
+  transform: scale(0.94);
+}
+
+.curtirComentario[aria-pressed='true'] svg {
+  animation: global(rr-pulsar) var(--dur-media) ease-out;
+}
+
+/* Botão de play do trecho */
+.playBotao {
+  transition: transform var(--dur-rapida) var(--curva-saida), background-color var(--dur-rapida) ease;
+}
+
+.playBotao:hover {
+  transform: scale(1.03);
+}
+
+.playBotao:active {
+  transform: scale(0.97);
+}
+
+.progresso span {
+  transition: width 0.25s linear;
+}

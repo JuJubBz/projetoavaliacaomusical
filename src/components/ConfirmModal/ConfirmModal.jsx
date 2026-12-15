@@ -5,15 +5,16 @@ import styles from './ConfirmModal.module.css';
  * F1 · Modal de confirmação para ações sem volta (excluir, descartar, deixar de seguir).
  * Botão de ação vermelho quando apaga algo (perigo) e verde nos outros casos.
  */
-export function ConfirmModal({ titulo, texto, textoAcao = 'Confirmar', perigo = false, onConfirmar, onCancelar }) {
+export function ConfirmModal({ titulo, texto, textoAcao = 'Confirmar', perigo = false, saindo = false, onConfirmar, onCancelar }) {
   useEffect(() => {
+    if (saindo) return undefined;
     const aoTeclar = (e) => e.key === 'Escape' && onCancelar();
     window.addEventListener('keydown', aoTeclar);
     return () => window.removeEventListener('keydown', aoTeclar);
-  }, [onCancelar]);
+  }, [onCancelar, saindo]);
 
   return (
-    <div className={styles.fundo} onClick={onCancelar}>
+    <div className={`${styles.fundo} ${saindo ? styles.saindo : ''}`} onClick={onCancelar}>
       <div
         className={styles.janela}
         role="alertdialog"

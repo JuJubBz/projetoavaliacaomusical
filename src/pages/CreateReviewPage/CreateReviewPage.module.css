@@ -423,3 +423,38 @@
     min-width: 120px;
   }
 }
+
+/* ---------------------------------------------------------------
+ * Movimento
+ * --------------------------------------------------------------- */
+/* Estrelas da nota: crescem um pouco ao passar o mouse */
+.estrela {
+  transition: transform var(--dur-rapida) ease-out;
+}
+
+.estrela:active {
+  transform: scale(0.96);
+}
+
+.estrela svg {
+  transition: fill var(--dur-rapida) ease, color var(--dur-rapida) ease;
+}
+
+/* Lista de obras encontradas na busca */
+.resultados {
+  transform-origin: top center;
+  animation: global(rr-menu-abrir) var(--dur-media) var(--curva-saida) both;
+}
+
+.resultados li {
+  transition: background-color var(--dur-rapida) ease;
+}
+
+/* Obra escolhida e prévia do card aparecem suave */
+.obraEscolhida {
+  animation: global(rr-aparecer) var(--dur-lenta) var(--curva-saida) both;
+}
+
+.alternar button {
+  transition: background-color var(--dur-media) var(--curva-saida), color var(--dur-media) ease;
+}

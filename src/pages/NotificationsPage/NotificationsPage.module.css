@@ -80,3 +80,14 @@
   background: var(--verde-600);
   flex-shrink: 0;
 }
+
+/* Movimento: as notificações entram em sequência */
+.item {
+  transition: background-color var(--dur-rapida) ease;
+  animation: global(rr-aparecer) var(--dur-lenta) var(--curva-saida) both;
+}
+
+.item:nth-child(2) { animation-delay: 40ms; }
+.item:nth-child(3) { animation-delay: 80ms; }
+.item:nth-child(4) { animation-delay: 120ms; }
+.item:nth-child(n + 5) { animation-delay: 160ms; }

@@ -49,3 +49,28 @@
     display: none;
   }
 }
+
+/* Movimento: o item ativo muda de cor suave e o ícone sobe um pouco */
+.item {
+  transition: color var(--dur-media) ease;
+}
+
+.item svg {
+  transition: transform var(--dur-media) var(--curva-saida);
+}
+
+.item:active svg {
+  transform: scale(0.95);
+}
+
+.ativo svg {
+  transform: translateY(-2px);
+}
+
+.mais {
+  transition: transform var(--dur-rapida) var(--curva-saida), background-color var(--dur-rapida) ease;
+}
+
+.mais:active {
+  transform: scale(0.96);
+}

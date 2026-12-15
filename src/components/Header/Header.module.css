@@ -308,3 +308,40 @@
     display: none;
   }
 }
+
+/* ---------------------------------------------------------------
+ * Movimento
+ * --------------------------------------------------------------- */
+.icone {
+  transition: background-color var(--dur-rapida) ease, transform var(--dur-rapida) var(--curva-saida);
+}
+
+.icone:active {
+  transform: scale(0.96);
+}
+
+/* Bolinha de notificação nova */
+.ponto {
+  animation: global(rr-pulsar) var(--dur-media) ease-out;
+}
+
+@media (min-width: 768px) {
+  /* Links do topo: o sublinhado verde troca de lugar com transição */
+  .link {
+    transition: color var(--dur-rapida) ease, border-color var(--dur-media) var(--curva-saida);
+  }
+
+  .menu {
+    transform-origin: top right;
+    animation: global(rr-menu-abrir) var(--dur-media) var(--curva-saida) both;
+  }
+
+  .menu button {
+    transition: background-color var(--dur-rapida) ease;
+  }
+
+  .sugestoes {
+    transform-origin: top center;
+    animation: global(rr-menu-abrir) var(--dur-media) var(--curva-saida) both;
+  }
+}

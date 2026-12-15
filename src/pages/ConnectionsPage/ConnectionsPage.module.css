@@ -171,3 +171,25 @@
 .vazio {
   color: var(--neutro-texto-2);
 }
+
+/* Movimento: as abas trocam de cor e fundo com transição */
+.aba {
+  transition:
+    background-color var(--dur-media) var(--curva-saida),
+    border-color var(--dur-media) var(--curva-saida),
+    color var(--dur-media) ease,
+    transform var(--dur-rapida) var(--curva-saida);
+}
+
+.aba:active {
+  transform: scale(0.98);
+}
+
+.item {
+  animation: global(rr-aparecer) var(--dur-lenta) var(--curva-saida) both;
+}
+
+.item:nth-child(2) { animation-delay: 40ms; }
+.item:nth-child(3) { animation-delay: 80ms; }
+.item:nth-child(4) { animation-delay: 120ms; }
+.item:nth-child(n + 5) { animation-delay: 160ms; }

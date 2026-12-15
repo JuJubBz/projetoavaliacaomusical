@@ -96,7 +96,17 @@ h3 {
   font-weight: 600;
   font-size: 0.875rem;
   white-space: nowrap;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color var(--dur-rapida) ease,
+    border-color var(--dur-rapida) ease,
+    color var(--dur-rapida) ease,
+    box-shadow var(--dur-media) var(--curva-saida),
+    transform var(--dur-rapida) var(--curva-saida);
+}
+
+/* Toque: o botão afunda de leve */
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .btn-primary {
@@ -106,6 +116,7 @@ h3 {
 
 .btn-primary:hover:not(:disabled) {
   background-color: var(--verde-700);
+  box-shadow: 0 2px 8px rgba(21, 128, 61, 0.18);
 }
 
 .btn-primary:disabled {
@@ -260,4 +271,99 @@ textarea,
 select {
   background-color: var(--neutro-branco);
   color: var(--neutro-preto);
+}
+
+/* ---------------------------------------------------------------
+ * Movimento (tokens em tokens.css)
+ * --------------------------------------------------------------- */
+
+/*
+ * Cada página esmaece ao entrar. Só opacidade: um transform aqui faria os elementos
+ * position: fixed da página (como o rodapé de "Criar avaliação") pularem durante a animação.
+ */
+.app-pagina {
+  animation: rr-surgir var(--dur-media) ease-out both;
+}
+
+/* Cards da grade aparecem em sequência, de cima para baixo */
+.rr-masonry > * {
+  animation: rr-aparecer var(--dur-lenta) var(--curva-saida) both;
+}
+
+.rr-masonry > :nth-child(2) { animation-delay: 30ms; }
+.rr-masonry > :nth-child(3) { animation-delay: 60ms; }
+.rr-masonry > :nth-child(4) { animation-delay: 90ms; }
+.rr-masonry > :nth-child(5) { animation-delay: 120ms; }
+.rr-masonry > :nth-child(6) { animation-delay: 150ms; }
+.rr-masonry > :nth-child(7) { animation-delay: 180ms; }
+.rr-masonry > :nth-child(8) { animation-delay: 210ms; }
+.rr-masonry > :nth-child(9) { animation-delay: 240ms; }
+.rr-masonry > :nth-child(10) { animation-delay: 270ms; }
+.rr-masonry > :nth-child(n + 11) { animation-delay: 300ms; }
+
+/* Campos de texto: borda e anel de foco com transição */
+input,
+textarea,
+select {
+  transition:
+    border-color var(--dur-rapida) ease,
+    box-shadow var(--dur-media) var(--curva-saida),
+    background-color var(--dur-rapida) ease;
+}
+
+/* Troca de tema claro/escuro sem piscar */
+body {
+  transition:
+    background-color var(--dur-media) ease,
+    color var(--dur-media) ease;
+}
+
+@keyframes rr-aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes rr-surgir {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rr-sumir {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Menus suspensos: abrem a partir do botão */
+@keyframes rr-menu-abrir {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+
+/* Confirmação de toque (voto, curtida, seguir) */
+@keyframes rr-pulsar {
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+/*
+ * Quem pediu "reduzir movimento" no sistema vê tudo na hora, sem animação.
+ * (Windows: Configurações > Acessibilidade > Efeitos visuais; celular: Acessibilidade.)
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
 }

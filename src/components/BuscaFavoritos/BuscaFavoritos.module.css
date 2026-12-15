@@ -164,3 +164,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Movimento: a lista de resultados abre a partir do campo */
+.resultados {
+  transform-origin: top center;
+  animation: global(rr-menu-abrir) var(--dur-media) var(--curva-saida) both;
+}

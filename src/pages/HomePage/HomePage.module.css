@@ -363,3 +363,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Movimento: as abas trocam de cor e fundo com transição */
+.aba {
+  transition:
+    background-color var(--dur-media) var(--curva-saida),
+    border-color var(--dur-media) var(--curva-saida),
+    color var(--dur-media) ease,
+    transform var(--dur-rapida) var(--curva-saida);
+}
+
+.aba:active {
+  transform: scale(0.98);
+}

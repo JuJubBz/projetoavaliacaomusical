@@ -63,3 +63,25 @@
 .menu button:hover {
   background: var(--neutro-fundo);
 }
+
+/* Movimento: a cor muda suave ao seguir e o botão afunda de leve no toque */
+.botao {
+  transition:
+    background-color var(--dur-media) var(--curva-saida),
+    border-color var(--dur-media) var(--curva-saida),
+    color var(--dur-media) var(--curva-saida),
+    transform var(--dur-rapida) var(--curva-saida);
+}
+
+.botao:active {
+  transform: scale(0.98);
+}
+
+.menu {
+  transform-origin: top right;
+  animation: global(rr-menu-abrir) var(--dur-media) var(--curva-saida) both;
+}
+
+.menu button {
+  transition: background-color var(--dur-rapida) ease;
+}

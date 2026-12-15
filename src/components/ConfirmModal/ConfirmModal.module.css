@@ -63,3 +63,57 @@
     flex: 0 0 auto;
   }
 }
+
+/* Movimento: sobe de baixo no celular e cresce no centro no computador */
+.fundo {
+  animation: global(rr-surgir) var(--dur-media) ease-out both;
+}
+
+.janela {
+  animation: folhaSubir var(--dur-lenta) var(--curva-saida) both;
+}
+
+.saindo {
+  pointer-events: none;
+  animation: global(rr-sumir) var(--dur-media) var(--curva-entrada) both;
+}
+
+.saindo .janela {
+  animation: folhaDescer var(--dur-media) var(--curva-entrada) both;
+}
+
+@keyframes folhaSubir {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes folhaDescer {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@media (min-width: 768px) {
+  .janela {
+    animation-name: janelaCrescer;
+  }
+
+  .saindo .janela {
+    animation-name: janelaEncolher;
+  }
+}
+
+@keyframes janelaCrescer {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes janelaEncolher {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}

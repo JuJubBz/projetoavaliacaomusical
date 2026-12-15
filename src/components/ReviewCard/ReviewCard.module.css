@@ -134,3 +134,52 @@
     min-height: 28px;
   }
 }
+
+/* ---------------------------------------------------------------
+ * Movimento: no computador o card sobe um pouco e a capa aproxima ao passar o mouse;
+ * no toque, ele afunda de leve. Os botões de voto pulsam ao marcar.
+ * --------------------------------------------------------------- */
+.card {
+  transition:
+    box-shadow var(--dur-media) var(--curva-saida),
+    transform var(--dur-media) var(--curva-saida),
+    border-color var(--dur-media) ease;
+}
+
+.areaAbrir {
+  overflow: hidden;
+}
+
+.areaAbrir img {
+  transition: transform var(--dur-lenta) var(--curva-saida);
+}
+
+.card:active:not(.previa) {
+  transform: scale(0.99);
+}
+
+@media (hover: hover) {
+  .card:not(.previa):hover {
+    transform: translateY(-2px);
+  }
+
+  .card:not(.previa):hover .areaAbrir img {
+    transform: scale(1.02);
+  }
+}
+
+.acao {
+  transition:
+    background-color var(--dur-rapida) ease,
+    border-color var(--dur-rapida) ease,
+    color var(--dur-rapida) ease,
+    transform var(--dur-rapida) var(--curva-saida);
+}
+
+.acao:active {
+  transform: scale(0.97);
+}
+
+.ativo svg {
+  animation: global(rr-pulsar) var(--dur-media) ease-out;
+}

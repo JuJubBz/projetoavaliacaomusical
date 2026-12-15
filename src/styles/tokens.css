@@ -56,6 +56,17 @@
   --shadow-hover: 0 8px 24px var(--sombra-cor);
   --shadow-modal: 0 24px 64px rgba(17, 17, 17, 0.24);
 
+  /*
+   * Movimento: durações e curvas usadas em todo o app.
+   * "saida" desacelera no fim (abre e entra suave); "mola" passa um pouco do ponto e volta (toques e confirmações).
+   */
+  --dur-rapida: 140ms;
+  --dur-media: 240ms;
+  --dur-lenta: 360ms;
+  --curva-saida: cubic-bezier(0.22, 1, 0.36, 1);
+  --curva-entrada: cubic-bezier(0.4, 0, 1, 1);
+  --curva-mola: cubic-bezier(0.34, 1.56, 0.64, 1);
+
   --header-height: 64px;
   --header-mobile-height: 56px;
   --bottom-nav-height: 68px;

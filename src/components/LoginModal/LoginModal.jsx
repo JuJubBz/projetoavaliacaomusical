@@ -6,6 +6,7 @@ import { DicaDemo } from '../../pages/Auth/LoginPage';
 import auth from '../../pages/Auth/Auth.module.css';
 import { Logo } from '../Logo/Logo';
 import styles from './LoginModal.module.css';
+import { usePresenca } from '../../hooks/usePresenca';
 
 /**
  * A6 · Popup de login. Abre quando o visitante tenta fazer algo que exige conta.
@@ -18,6 +19,8 @@ export function LoginModal({ onCriarConta }) {
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
+  // Fica na tela mais um instante depois de fechar, para sair com animação
+  const naTela = usePresenca(modalLoginAberto);
 
   useEffect(() => {
     if (!modalLoginAberto) return undefined;
@@ -30,7 +33,7 @@ export function LoginModal({ onCriarConta }) {
     };
   }, [modalLoginAberto, fecharLogin]);
 
-  if (!modalLoginAberto) return null;
+  if (!naTela.valor) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -54,7 +57,7 @@ export function LoginModal({ onCriarConta }) {
   const titulo = motivoLogin ? `Entre para ${motivoLogin}` : 'Entre no RiffReview';
 
   return (
-    <div className={styles.fundo} onMouseDown={(e) => e.target === e.currentTarget && fecharLogin()}>
+    <div className={`${styles.fundo} ${naTela.saindo ? styles.saindo : ''}`} onMouseDown={(e) => e.target === e.currentTarget && fecharLogin()}>
       <div className={styles.janela} role="dialog" aria-modal="true" aria-labelledby="login-modal-titulo">
         <button type="button" className={styles.fechar} onClick={fecharLogin} aria-label="Fechar">
           <X size={20} />
