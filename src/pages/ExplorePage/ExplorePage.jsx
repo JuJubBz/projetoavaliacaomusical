@@ -21,6 +21,15 @@ export function ExplorePage({ onAbrirCard, onCurtirCard, versaoFeed }) {
   const [erro, setErro] = useState('');
   const geracao = useRef(0);
 
+  const filtrosAtivos = Boolean(tipo || genero.trim() || notaMin || ordem !== 'recentes');
+  /** Volta tudo ao padrão: a lista recarrega com todas as avaliações, das mais recentes para as antigas. */
+  const limparFiltros = () => {
+    setTipo('');
+    setGenero('');
+    setNotaMin('');
+    setOrdem('recentes');
+  };
+
   useEffect(() => {
     const minhaGeracao = geracao.current + 1;
     geracao.current = minhaGeracao;
@@ -115,6 +124,12 @@ export function ExplorePage({ onAbrirCard, onCurtirCard, versaoFeed }) {
           <option value="mais_votadas">Mais votadas</option>
         </select>
       </div>
+
+      {filtrosAtivos && (
+        <button type="button" className="rr-filters-limpar" onClick={limparFiltros}>
+          Limpar filtros
+        </button>
+      )}
 
       {carregando ? (
         <p>Carregando resultados...</p>

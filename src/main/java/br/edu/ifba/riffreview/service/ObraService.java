@@ -20,7 +20,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -80,12 +79,13 @@ public class ObraService implements ObraIService {
             }
         }
 
-        Sort sort = "mais_votadas".equalsIgnoreCase(ordem)
-                ? Sort.by(Sort.Direction.DESC, "curtidas", "criadoEm", "id")
-                : Sort.by(Sort.Direction.DESC, "criadoEm", "id");
-        Pageable pageable = PageRequest.of(Math.max(0, pagina), Math.min(Math.max(tamanho, 1), 100), sort);
-        Page<Avaliacao> paginaBruta = avaliacaoRepository.findByObraId(id, pageable);
-        List<AvaliacaoResponseDTO> avaliacoesDto = avaliacaoMapper.toResponseList(paginaBruta.getContent());
+        // "Mais votadas" conta os votos "Útil" (a coluna curtidas não é mais atualizada)
+        Pageable pageable = PageRequest.of(Math.max(0, pagina), Math.min(Math.max(tamanho, 1), 100));
+        Page<Long> paginaBruta = avaliacaoRepository.buscarIdsDaObra(id, AvaliacaoService.maisVotadas(ordem), pageable);
+        List<Avaliacao> avaliacoes = paginaBruta.isEmpty() ? List.of()
+                : AvaliacaoService.ordenarComoOsIds(paginaBruta.getContent(),
+                        avaliacaoRepository.carregarComDetalhes(paginaBruta.getContent()));
+        List<AvaliacaoResponseDTO> avaliacoesDto = avaliacaoMapper.toResponseList(avaliacoes);
 
         List<DeezerFaixaDTO> faixas = (obra.getTipo() == TipoObra.ALBUM && obra.getDeezerId() != null)
                 ? deezerService.buscarFaixasDoAlbum(obra.getDeezerId())

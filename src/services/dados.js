@@ -244,17 +244,31 @@ async function carregarTodasAsPaginas(buscarPagina) {
   return itens;
 }
 
+/**
+ * Relevância de uma avaliação para o termo buscado (mesma regra do back-end):
+ * 3 = título ou artista igual ao termo · 2 = começa com o termo · 1 = contém o termo ·
+ * 0 = só o texto da avaliação cita o termo.
+ */
+function relevancia(a, termo) {
+  if (!termo) return 0;
+  const campos = [a.obraTitulo, a.artistaNome].map((c) => (c || '').toLowerCase());
+  if (campos.some((c) => c === termo)) return 3;
+  if (campos.some((c) => c.startsWith(termo))) return 2;
+  if (campos.some((c) => c.includes(termo))) return 1;
+  return 0;
+}
+
 function filtrarAvaliacoesDeExemplo(filtros = {}) {
+  const termo = (filtros.q || '').trim().toLowerCase();
+  const genero = (filtros.genero || '').trim().toLowerCase();
   const lista = avaliacoesDeExemplo()
     .filter((a) => !filtros.tipo || a.obraTipo === filtros.tipo)
-    .filter((a) => !filtros.genero || (a.obraGenero || '').toLowerCase().includes(filtros.genero.toLowerCase()))
-    .filter((a) => !filtros.notaMin || Number(a.nota) >= Number(filtros.notaMin));
+    .filter((a) => !genero || [a.obraGenero, a.artistaGenero].some((g) => (g || '').toLowerCase().includes(genero)))
+    .filter((a) => !filtros.notaMin || Number(a.nota) >= Number(filtros.notaMin))
+    .filter((a) => !termo || relevancia(a, termo) > 0 || (a.texto || '').toLowerCase().includes(termo));
   const data = (a) => new Date(a.criadoEm || 0).getTime() || 0;
-  if (filtros.ordem === 'mais_votadas') {
-    lista.sort((a, b) => (b.util || b.curtidas || 0) - (a.util || a.curtidas || 0) || data(b) - data(a));
-  } else {
-    lista.sort((a, b) => data(b) - data(a));
-  }
+  const votos = (a) => (filtros.ordem === 'mais_votadas' ? a.util || 0 : 0);
+  lista.sort((a, b) => relevancia(b, termo) - relevancia(a, termo) || votos(b) - votos(a) || data(b) - data(a));
   return lista;
 }
 

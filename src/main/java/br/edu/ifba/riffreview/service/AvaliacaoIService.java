@@ -11,7 +11,9 @@ import java.util.List;
 /** Contrato da camada de regras de negócio de Avaliações (Cards). */
 public interface AvaliacaoIService {
 
-    Page<AvaliacaoResponseDTO> listar(TipoObra tipo, String genero, Integer notaMin, String ordem, int pagina, int tamanho);
+    /** termo: busca por título, artista ou texto, com os resultados diretamente relacionados primeiro. */
+    Page<AvaliacaoResponseDTO> listar(TipoObra tipo, String genero, Integer notaMin, String ordem,
+                                      String termo, int pagina, int tamanho);
 
     AvaliacaoResponseDTO findById(Long id);
 

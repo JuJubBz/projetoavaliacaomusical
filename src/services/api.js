@@ -115,6 +115,8 @@ export const api = {
     if (filtros.genero) params.set('genero', filtros.genero);
     if (filtros.notaMin) params.set('notaMin', filtros.notaMin);
     if (filtros.ordem) params.set('ordem', filtros.ordem);
+    // Busca: título, artista ou texto, com o que é diretamente da obra/artista primeiro
+    if (filtros.q) params.set('q', filtros.q);
     params.set('page', page);
     params.set('size', size);
     const resposta = await request(`/avaliacoes?${params.toString()}`, {}, true);

@@ -23,7 +23,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * Regras de negócio das Avaliações (Cards do Início, Explorar, Card Aberto e Perfil).
@@ -40,13 +44,23 @@ public class AvaliacaoService implements AvaliacaoIService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<AvaliacaoResponseDTO> listar(TipoObra tipo, String genero, Integer notaMin, String ordem, int pagina, int tamanho) {
-        String generoLimpo = (genero == null || genero.isBlank()) ? "" : genero.trim();
-        Sort sort = "mais_votadas".equalsIgnoreCase(ordem)
-                ? Sort.by(Sort.Direction.DESC, "curtidas", "criadoEm", "id")
-                : Sort.by(Sort.Direction.DESC, "criadoEm", "id");
-        Pageable pageable = PageRequest.of(Math.max(0, pagina), limitarTamanho(tamanho), sort);
-        return mapearPagina(avaliacaoRepository.filtrar(tipo, generoLimpo, notaMin, pageable), pageable);
+    public Page<AvaliacaoResponseDTO> listar(TipoObra tipo, String genero, Integer notaMin, String ordem,
+                                             String termo, int pagina, int tamanho) {
+        // Sem null nos parâmetros: o Postgres não consegue descobrir o tipo de um parâmetro nulo
+        String generoLimpo = normalizar(genero);
+        String termoLimpo = normalizar(termo);
+        Pageable pageable = PageRequest.of(Math.max(0, pagina), limitarTamanho(tamanho));
+        Page<Long> ids = avaliacaoRepository.buscarIdsFiltrados(
+                tipo == null ? "" : tipo.name(),
+                generoLimpo,
+                "%" + escaparLike(generoLimpo) + "%",
+                notaMin == null ? 0 : notaMin,
+                termoLimpo,
+                "%" + escaparLike(termoLimpo) + "%",
+                escaparLike(termoLimpo) + "%",
+                maisVotadas(ordem),
+                pageable);
+        return carregarNaOrdem(ids, pageable);
     }
 
     @Override
@@ -65,11 +79,8 @@ public class AvaliacaoService implements AvaliacaoIService {
     @Override
     @Transactional(readOnly = true)
     public Page<AvaliacaoResponseDTO> findByObraId(Long obraId, int pagina, int tamanho, String ordem) {
-        Sort sort = "mais_votadas".equalsIgnoreCase(ordem)
-                ? Sort.by(Sort.Direction.DESC, "curtidas", "criadoEm", "id")
-                : Sort.by(Sort.Direction.DESC, "criadoEm", "id");
-        Pageable pageable = PageRequest.of(Math.max(0, pagina), limitarTamanho(tamanho), sort);
-        return mapearPagina(avaliacaoRepository.findByObraId(obraId, pageable), pageable);
+        Pageable pageable = PageRequest.of(Math.max(0, pagina), limitarTamanho(tamanho));
+        return carregarNaOrdem(avaliacaoRepository.buscarIdsDaObra(obraId, maisVotadas(ordem), pageable), pageable);
     }
 
     @Override
@@ -155,6 +166,32 @@ public class AvaliacaoService implements AvaliacaoIService {
     private static Pageable pageableRecente(int pagina, int tamanho) {
         return PageRequest.of(Math.max(0, pagina), limitarTamanho(tamanho),
                 Sort.by(Sort.Direction.DESC, "criadoEm", "id"));
+    }
+
+    /** Busca as avaliações dos ids e devolve na mesma ordem que a consulta decidiu. */
+    private Page<AvaliacaoResponseDTO> carregarNaOrdem(Page<Long> ids, Pageable pageable) {
+        List<Avaliacao> avaliacoes = ordenarComoOsIds(ids.getContent(),
+                ids.isEmpty() ? List.of() : avaliacaoRepository.carregarComDetalhes(ids.getContent()));
+        return new PageImpl<>(avaliacaoMapper.toResponseList(avaliacoes), pageable, ids.getTotalElements());
+    }
+
+    static List<Avaliacao> ordenarComoOsIds(List<Long> ids, List<Avaliacao> avaliacoes) {
+        Map<Long, Avaliacao> porId = new HashMap<>();
+        avaliacoes.forEach(a -> porId.put(a.getId(), a));
+        return ids.stream().map(porId::get).filter(Objects::nonNull).toList();
+    }
+
+    static int maisVotadas(String ordem) {
+        return "mais_votadas".equalsIgnoreCase(ordem) ? 1 : 0;
+    }
+
+    static String normalizar(String texto) {
+        return texto == null ? "" : texto.trim().toLowerCase(Locale.ROOT);
+    }
+
+    /** % e _ digitados na busca valem como texto, não como curinga do LIKE. */
+    static String escaparLike(String texto) {
+        return texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private Page<AvaliacaoResponseDTO> mapearPagina(Page<Avaliacao> pagina, Pageable pageable) {

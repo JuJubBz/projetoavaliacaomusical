@@ -1,14 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MasonryGrid } from '../../components/MasonryGrid/MasonryGrid';
+import { ReviewCard } from '../../components/ReviewCard/ReviewCard';
 import { useAuth } from '../../context/AuthContext';
 import { useSocial } from '../../context/SocialContext';
 import { api } from '../../services/api';
+import * as dados from '../../services/dados';
 import './SearchPage.css';
+
+/** Na aba "Todas", a seção de avaliações mostra só os primeiros cards; o resto fica na aba própria. */
+const CARDS_NA_ABA_TODAS = 8;
 
 /**
  * Tela "Busca":
  * Encontra perfis pessoais, artistas, álbuns e músicas tanto no banco local
  * quanto diretamente no catálogo do Deezer, permitindo abrir a página da obra (RF30)
  * ou avaliar diretamente.
+ * No topo ficam os cards de avaliações: primeiro os da obra ou do artista buscado,
+ * depois os que só citam o termo no texto. A ordem vem do back-end (parâmetro q).
  */
 export function SearchPage({
   termoBusca,
@@ -17,6 +25,7 @@ export function SearchPage({
   onIrParaArtista,
   onIrParaObra,
   onAvaliarObra,
+  onAbrirCard,
 }) {
   const { exigirLogin, estaLogado } = useAuth();
   const { segue, meSegue, ehAmigo, segueArtista } = useSocial();
@@ -31,6 +40,63 @@ export function SearchPage({
   const [importandoChave, setImportandoChave] = useState('');
   const [tocandoUrl, setTocandoUrl] = useState('');
   const audioRef = useRef(null);
+
+  // Cards de avaliações da busca, com filtros de tipo e nota
+  const [avTipo, setAvTipo] = useState('');
+  const [avNotaMin, setAvNotaMin] = useState('');
+  const [avaliacoes, setAvaliacoes] = useState({ itens: [], total: 0, temProxima: false });
+  const [avCarregando, setAvCarregando] = useState(false);
+  const [avCarregandoMais, setAvCarregandoMais] = useState(false);
+  const cargaAv = useRef({ geracao: 0, pagina: 0, ocupado: false });
+
+  const filtrosAv = useCallback(
+    () => ({ q: termoBusca?.trim(), tipo: avTipo || undefined, notaMin: avNotaMin || undefined, ordem: 'recentes' }),
+    [termoBusca, avTipo, avNotaMin],
+  );
+
+  useEffect(() => {
+    const geracao = cargaAv.current.geracao + 1;
+    cargaAv.current = { geracao, pagina: 0, ocupado: false };
+    if (!termoBusca?.trim()) {
+      setAvaliacoes({ itens: [], total: 0, temProxima: false });
+      return;
+    }
+    setAvCarregando(true);
+    dados
+      .listarAvaliacoesPagina(filtrosAv(), 0)
+      .then((r) => {
+        if (cargaAv.current.geracao !== geracao) return;
+        setAvaliacoes({ itens: r.itens || [], total: r.total ?? (r.itens || []).length, temProxima: Boolean(r.temProxima) });
+      })
+      .catch(() => cargaAv.current.geracao === geracao && setAvaliacoes({ itens: [], total: 0, temProxima: false }))
+      .finally(() => cargaAv.current.geracao === geracao && setAvCarregando(false));
+  }, [termoBusca, filtrosAv]);
+
+  const carregarMaisAvaliacoes = async () => {
+    const atual = cargaAv.current;
+    if (atual.ocupado) return;
+    atual.ocupado = true;
+    const { geracao } = atual;
+    setAvCarregandoMais(true);
+    try {
+      const r = await dados.listarAvaliacoesPagina(filtrosAv(), atual.pagina + 1);
+      if (cargaAv.current.geracao !== geracao) return;
+      cargaAv.current.pagina += 1;
+      setAvaliacoes((anterior) => {
+        const ids = new Set(anterior.itens.map((a) => a.id));
+        return {
+          itens: [...anterior.itens, ...(r.itens || []).filter((a) => !ids.has(a.id))],
+          total: r.total ?? anterior.total,
+          temProxima: Boolean(r.temProxima),
+        };
+      });
+    } finally {
+      if (cargaAv.current.geracao === geracao) {
+        cargaAv.current.ocupado = false;
+        setAvCarregandoMais(false);
+      }
+    }
+  };
 
   useEffect(() => {
     setCampoBusca(termoBusca || '');
@@ -154,6 +220,7 @@ export function SearchPage({
   }, [resultados.usuarios, estaLogado, filtroPessoa, ehAmigo, segue, meSegue]);
 
   const totalGeral =
+    avaliacoes.total +
     deezerResultados.length +
     artistasFiltrados.length +
     resultados.obras.length +
@@ -161,6 +228,7 @@ export function SearchPage({
 
   const ABAS = [
     { id: 'todas', rotulo: `Todas (${totalGeral})` },
+    { id: 'avaliacoes', rotulo: `Avaliações (${avaliacoes.total})` },
     { id: 'deezer', rotulo: `Deezer (${deezerResultados.length})` },
     { id: 'artistas', rotulo: `Artistas (${artistasFiltrados.length})` },
     { id: 'obras', rotulo: `Obras (${resultados.obras.length})` },
@@ -210,6 +278,87 @@ export function SearchPage({
 
       {!carregando && termoBusca?.trim() && (
         <div className="rr-search-groups">
+          {/* Avaliações: primeiro as da obra ou do artista buscado */}
+          {mostrar('avaliacoes') && (
+            <div className="rr-search-group">
+              <div className="rr-search-group-head">
+                <h2>Avaliações ({avaliacoes.total})</h2>
+                <div className="rr-search-subfilters">
+                  <select
+                    className="rr-filter-select"
+                    value={avTipo}
+                    onChange={(e) => setAvTipo(e.target.value)}
+                    aria-label="Filtrar avaliações por tipo"
+                  >
+                    <option value="">Todos os tipos</option>
+                    <option value="MUSICA">Músicas</option>
+                    <option value="ALBUM">Álbuns</option>
+                    <option value="ARTISTA">Artistas</option>
+                  </select>
+                  <select
+                    className="rr-filter-select"
+                    value={avNotaMin}
+                    onChange={(e) => setAvNotaMin(e.target.value)}
+                    aria-label="Filtrar avaliações por nota"
+                  >
+                    <option value="">Qualquer nota</option>
+                    <option value="5">5 estrelas</option>
+                    <option value="4">4+ estrelas</option>
+                    <option value="3">3+ estrelas</option>
+                  </select>
+                  {(avTipo || avNotaMin) && (
+                    <button
+                      type="button"
+                      className="rr-filter-chip"
+                      onClick={() => {
+                        setAvTipo('');
+                        setAvNotaMin('');
+                      }}
+                    >
+                      Limpar filtros
+                    </button>
+                  )}
+                </div>
+              </div>
+              {avCarregando ? (
+                <p className="rr-muted">Buscando avaliações...</p>
+              ) : avaliacoes.itens.length === 0 ? (
+                <p className="rr-muted">
+                  {avTipo || avNotaMin
+                    ? 'Nenhuma avaliação com esses filtros.'
+                    : `Ninguém avaliou nada sobre “${termoBusca.trim()}” ainda.`}
+                </p>
+              ) : (
+                <>
+                  <MasonryGrid>
+                    {(aba === 'todas' ? avaliacoes.itens.slice(0, CARDS_NA_ABA_TODAS) : avaliacoes.itens).map((av) => (
+                      <ReviewCard key={av.id} avaliacao={av} onAbrir={onAbrirCard} />
+                    ))}
+                  </MasonryGrid>
+                  {aba === 'todas' && avaliacoes.total > CARDS_NA_ABA_TODAS && (
+                    <div className="rr-search-mais">
+                      <button type="button" className="btn btn-outline" onClick={() => setAba('avaliacoes')}>
+                        Ver todas as {avaliacoes.total} avaliações
+                      </button>
+                    </div>
+                  )}
+                  {aba === 'avaliacoes' && avaliacoes.temProxima && (
+                    <div className="rr-search-mais">
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        onClick={carregarMaisAvaliacoes}
+                        disabled={avCarregandoMais}
+                      >
+                        {avCarregandoMais ? 'Carregando...' : 'Carregar mais avaliações'}
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
           {/* Catálogo Deezer */}
           {mostrar('deezer') && deezerResultados.length > 0 && (
             <div className="rr-search-group">

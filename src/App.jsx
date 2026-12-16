@@ -170,6 +170,7 @@ function RiffReviewApp() {
             onIrParaArtista={(artistaId) => navegar('artista', { artistaId })}
             onIrParaObra={(obraId) => navegar('obra', { obraId })}
             onAvaliarObra={avaliarObra}
+            onAbrirCard={abrirCard}
           />
         );
       case 'perfil':

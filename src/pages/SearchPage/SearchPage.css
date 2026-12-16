@@ -193,3 +193,10 @@
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* Botão abaixo dos cards de avaliações */
+.rr-search-mais {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}

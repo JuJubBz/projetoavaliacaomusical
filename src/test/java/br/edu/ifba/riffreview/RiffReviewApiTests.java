@@ -237,4 +237,17 @@ class RiffReviewApiTests {
                         .content("{\"email\":\"julia@exemplo.com\",\"tokenRedefinicao\":\"falso\",\"novaSenha\":\"novaSenha9\"}"))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void buscaDeAvaliacoesComTodosOsFiltrosJuntos() throws Exception {
+        // Roda a consulta nativa no Postgres de verdade: termo, tipo, gênero, nota e "mais votadas" ao mesmo tempo
+        mockMvcComSeguranca().perform(get("/api/avaliacoes")
+                        .param("q", "rock 100%_")
+                        .param("tipo", "ALBUM")
+                        .param("genero", "rock")
+                        .param("notaMin", "4")
+                        .param("ordem", "mais_votadas"))
+                .andExpect(status().isOk())
+                .andExpect(header().exists("X-Total-Elements"));
+    }
 }

@@ -1,7 +1,6 @@
 package br.edu.ifba.riffreview.repository;
 
 import br.edu.ifba.riffreview.entity.Avaliacao;
-import br.edu.ifba.riffreview.entity.TipoObra;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -9,31 +8,86 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 
 public interface AvaliacaoRepository extends JpaRepository<Avaliacao, Long> {
 
+    /** Filtros do Explorar e da busca. Todos os parâmetros vêm preenchidos (sem null) pelo AvaliacaoService. */
+    String FILTROS = """
+             WHERE (:tipo = '' OR o.tipo = :tipo)
+               AND (:genero = '' OR LOWER(o.genero) LIKE :generoLike ESCAPE '\\'
+                    OR LOWER(ar.genero) LIKE :generoLike ESCAPE '\\')
+               AND a.nota >= :notaMin
+               AND (:termo = '' OR LOWER(o.titulo) LIKE :termoLike ESCAPE '\\'
+                    OR LOWER(ar.nome) LIKE :termoLike ESCAPE '\\'
+                    OR LOWER(a.texto) LIKE :termoLike ESCAPE '\\')
+            """;
+
+    /**
+     * Ids das avaliações filtradas, já na ordem certa:
+     * 1. relevância para o termo buscado: título ou artista igual ao termo (3), começando com ele (2),
+     *    contendo o termo (1) e, por último, avaliações que só citam o termo no texto (0);
+     * 2. em "mais votadas", quantos votos "Útil" a avaliação recebeu;
+     * 3. as mais recentes primeiro.
+     * O gênero vale tanto o da obra quanto o do artista (muitas obras do Deezer chegam sem gênero próprio).
+     */
     @Query(value = """
+            SELECT a.id FROM avaliacoes a
+            JOIN obras o ON o.id = a.obra_id
+            JOIN artistas ar ON ar.id = o.artista_id
+            """ + FILTROS + """
+            ORDER BY
+              CASE WHEN :termo = '' THEN 0
+                   WHEN LOWER(o.titulo) = :termo OR LOWER(ar.nome) = :termo THEN 3
+                   WHEN LOWER(o.titulo) LIKE :termoInicio ESCAPE '\\' OR LOWER(ar.nome) LIKE :termoInicio ESCAPE '\\' THEN 2
+                   WHEN LOWER(o.titulo) LIKE :termoLike ESCAPE '\\' OR LOWER(ar.nome) LIKE :termoLike ESCAPE '\\' THEN 1
+                   ELSE 0 END DESC,
+              CASE WHEN :maisVotadas = 1 THEN
+                   (SELECT COUNT(*) FROM votos_avaliacao v WHERE v.avaliacao_id = a.id AND v.tipo = 'UTIL')
+                   ELSE 0 END DESC,
+              a.criado_em DESC, a.id DESC
+            """,
+            countQuery = """
+                    SELECT COUNT(*) FROM avaliacoes a
+                    JOIN obras o ON o.id = a.obra_id
+                    JOIN artistas ar ON ar.id = o.artista_id
+                    """ + FILTROS,
+            nativeQuery = true)
+    Page<Long> buscarIdsFiltrados(
+            @Param("tipo") String tipo,
+            @Param("genero") String genero,
+            @Param("generoLike") String generoLike,
+            @Param("notaMin") int notaMin,
+            @Param("termo") String termo,
+            @Param("termoLike") String termoLike,
+            @Param("termoInicio") String termoInicio,
+            @Param("maisVotadas") int maisVotadas,
+            Pageable pageable);
+
+    /** Avaliações de uma obra; "mais votadas" ordena pelos votos "Útil" (a coluna curtidas não é mais usada). */
+    @Query(value = """
+            SELECT a.id FROM avaliacoes a
+            WHERE a.obra_id = :obraId
+            ORDER BY
+              CASE WHEN :maisVotadas = 1 THEN
+                   (SELECT COUNT(*) FROM votos_avaliacao v WHERE v.avaliacao_id = a.id AND v.tipo = 'UTIL')
+                   ELSE 0 END DESC,
+              a.criado_em DESC, a.id DESC
+            """,
+            countQuery = "SELECT COUNT(*) FROM avaliacoes a WHERE a.obra_id = :obraId",
+            nativeQuery = true)
+    Page<Long> buscarIdsDaObra(@Param("obraId") Long obraId, @Param("maisVotadas") int maisVotadas, Pageable pageable);
+
+    /** Carrega as avaliações dos ids com autor, obra e artista numa consulta só (a ordem é refeita no serviço). */
+    @Query("""
             SELECT a FROM Avaliacao a
             JOIN FETCH a.autor
             JOIN FETCH a.obra o
             JOIN FETCH o.artista
-            WHERE (:tipo IS NULL OR o.tipo = :tipo)
-              AND (:genero = '' OR LOWER(o.genero) LIKE LOWER(CONCAT('%', :genero, '%')))
-              AND (:notaMin IS NULL OR a.nota >= :notaMin)
-            """,
-            countQuery = """
-                    SELECT COUNT(a) FROM Avaliacao a
-                    JOIN a.obra o
-                    WHERE (:tipo IS NULL OR o.tipo = :tipo)
-                      AND (:genero = '' OR LOWER(o.genero) LIKE LOWER(CONCAT('%', :genero, '%')))
-                      AND (:notaMin IS NULL OR a.nota >= :notaMin)
-                    """)
-    Page<Avaliacao> filtrar(
-            @Param("tipo") TipoObra tipo,
-            @Param("genero") String genero,
-            @Param("notaMin") Integer notaMin,
-            Pageable pageable);
+            WHERE a.id IN :ids
+            """)
+    List<Avaliacao> carregarComDetalhes(@Param("ids") Collection<Long> ids);
 
     Page<Avaliacao> findByAutorId(Long autorId, Pageable pageable);
 
@@ -41,8 +95,6 @@ public interface AvaliacaoRepository extends JpaRepository<Avaliacao, Long> {
     @Modifying
     @Query("DELETE FROM Avaliacao a WHERE a.autor.id = :autorId")
     int apagarDoAutor(@Param("autorId") Long autorId);
-
-    Page<Avaliacao> findByObraId(Long obraId, Pageable pageable);
 
     Page<Avaliacao> findByObraArtistaId(Long artistaId, Pageable pageable);
 

@@ -33,9 +33,10 @@ public class AvaliacaoController {
             @RequestParam(required = false) String genero,
             @RequestParam(required = false) Integer notaMin,
             @RequestParam(defaultValue = "recentes") String ordem,
+            @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return paginada(avaliacaoService.listar(tipo, genero, notaMin, ordem, page, size));
+        return paginada(avaliacaoService.listar(tipo, genero, notaMin, ordem, q, page, size));
     }
 
     @GetMapping("/{id}")
