@@ -1,18 +1,19 @@
 package br.edu.ifba.riffreview.dto;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Edição do perfil (PUT /api/usuarios). Nome do cadastro e e-mail não entram aqui:
+ * cada um tem a sua rota com confirmação (PUT /api/usuarios/me/nome com a senha e
+ * POST /api/usuarios/me/email/codigo + /confirmar com código no novo endereço).
+ * Se uma requisição mandar "nome" ou "email" mesmo assim, eles são ignorados.
+ */
 public record UsuarioUpdateRequestDTO(
         @NotNull(message = "ID do usuário é obrigatório.")
         Long id,
 
-        @NotBlank(message = "O nome não pode ficar em branco.")
-        String nome,
-
-        String email,
         String bio,
         String artistasFavoritos,
         String albunsFavoritos,

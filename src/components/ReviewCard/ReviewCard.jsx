@@ -1,4 +1,4 @@
-import { Check, MessageSquare, ThumbsUp } from 'lucide-react';
+import { MessageSquare, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocial } from '../../context/SocialContext';
 import { useUi } from '../../context/UiContext';
@@ -11,7 +11,7 @@ import styles from './ReviewCard.module.css';
 /**
  * 5.3 · Card de avaliação, a peça central da grade.
  * De cima para baixo: capa com selo do tipo, obra, artista, nota, texto (até 5 linhas),
- * autor (com a tag Amigo) e as ações Útil, Concordo e comentários.
+ * autor (com a tag Amigo) e as ações like (Útil), dislike (Não útil) e comentários.
  *
  * Props:
  * - avaliacao: dados da avaliação
@@ -91,12 +91,12 @@ export function ReviewCard({ avaliacao, onAbrir, onIrParaAutor, esconderObra = f
           </button>
           <button
             type="button"
-            className={`${styles.acao} ${voto.concordo === 'concordo' ? styles.ativo : ''}`}
-            onClick={(e) => handleVoto(e, 'concordo', 'concordo')}
-            aria-pressed={voto.concordo === 'concordo'}
-            aria-label={`Concordo, ${numeros.concordo} votos`}
+            className={`${styles.acao} ${voto.util === 'naoUtil' ? styles.ativo : ''}`}
+            onClick={(e) => handleVoto(e, 'util', 'naoUtil')}
+            aria-pressed={voto.util === 'naoUtil'}
+            aria-label={`Não útil, ${numeros.naoUtil} votos`}
           >
-            <Check size={11} strokeWidth={2.6} aria-hidden="true" /> {numeros.concordo}
+            <ThumbsDown size={11} strokeWidth={2.4} aria-hidden="true" /> {numeros.naoUtil}
           </button>
           <button
             type="button"

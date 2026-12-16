@@ -13,11 +13,19 @@ import java.util.List;
 
 public interface AvaliacaoRepository extends JpaRepository<Avaliacao, Long> {
 
+    /** Likes menos dislikes de uma avaliação (votos "Útil" e "Não útil"). */
+    String VOTOS_SALDO = """
+            (SELECT COALESCE(SUM(CASE WHEN v.tipo = 'UTIL' THEN 1 WHEN v.tipo = 'NAO_UTIL' THEN -1 ELSE 0 END), 0)
+               FROM votos_avaliacao v WHERE v.avaliacao_id = a.id)""";
+
+    /** Só os likes, para desempatar. */
+    String VOTOS_LIKES = """
+            (SELECT COUNT(*) FROM votos_avaliacao v WHERE v.avaliacao_id = a.id AND v.tipo = 'UTIL')""";
+
     /** Filtros do Explorar e da busca. Todos os parâmetros vêm preenchidos (sem null) pelo AvaliacaoService. */
     String FILTROS = """
              WHERE (:tipo = '' OR o.tipo = :tipo)
-               AND (:genero = '' OR LOWER(o.genero) LIKE :generoLike ESCAPE '\\'
-                    OR LOWER(ar.genero) LIKE :generoLike ESCAPE '\\')
+               AND (:genero = '' OR LOWER(o.genero) = :genero OR LOWER(ar.genero) = :genero)
                AND a.nota >= :notaMin
                AND (:termo = '' OR LOWER(o.titulo) LIKE :termoLike ESCAPE '\\'
                     OR LOWER(ar.nome) LIKE :termoLike ESCAPE '\\'
@@ -28,9 +36,10 @@ public interface AvaliacaoRepository extends JpaRepository<Avaliacao, Long> {
      * Ids das avaliações filtradas, já na ordem certa:
      * 1. relevância para o termo buscado: título ou artista igual ao termo (3), começando com ele (2),
      *    contendo o termo (1) e, por último, avaliações que só citam o termo no texto (0);
-     * 2. em "mais votadas", quantos votos "Útil" a avaliação recebeu;
+     * 2. em "mais votadas", o saldo de likes menos dislikes (empate: mais likes primeiro);
      * 3. as mais recentes primeiro.
-     * O gênero vale tanto o da obra quanto o do artista (muitas obras do Deezer chegam sem gênero próprio).
+     * O gênero é escolhido numa lista (GET /api/obras/generos) e vale tanto o da obra quanto o do artista,
+     * porque muitas obras do Deezer chegam sem gênero próprio.
      */
     @Query(value = """
             SELECT a.id FROM avaliacoes a
@@ -43,9 +52,10 @@ public interface AvaliacaoRepository extends JpaRepository<Avaliacao, Long> {
                    WHEN LOWER(o.titulo) LIKE :termoInicio ESCAPE '\\' OR LOWER(ar.nome) LIKE :termoInicio ESCAPE '\\' THEN 2
                    WHEN LOWER(o.titulo) LIKE :termoLike ESCAPE '\\' OR LOWER(ar.nome) LIKE :termoLike ESCAPE '\\' THEN 1
                    ELSE 0 END DESC,
-              CASE WHEN :maisVotadas = 1 THEN
-                   (SELECT COUNT(*) FROM votos_avaliacao v WHERE v.avaliacao_id = a.id AND v.tipo = 'UTIL')
-                   ELSE 0 END DESC,
+              CASE WHEN :maisVotadas = 1 THEN """ + VOTOS_SALDO + """
+               ELSE 0 END DESC,
+              CASE WHEN :maisVotadas = 1 THEN """ + VOTOS_LIKES + """
+               ELSE 0 END DESC,
               a.criado_em DESC, a.id DESC
             """,
             countQuery = """
@@ -57,7 +67,6 @@ public interface AvaliacaoRepository extends JpaRepository<Avaliacao, Long> {
     Page<Long> buscarIdsFiltrados(
             @Param("tipo") String tipo,
             @Param("genero") String genero,
-            @Param("generoLike") String generoLike,
             @Param("notaMin") int notaMin,
             @Param("termo") String termo,
             @Param("termoLike") String termoLike,
@@ -65,14 +74,15 @@ public interface AvaliacaoRepository extends JpaRepository<Avaliacao, Long> {
             @Param("maisVotadas") int maisVotadas,
             Pageable pageable);
 
-    /** Avaliações de uma obra; "mais votadas" ordena pelos votos "Útil" (a coluna curtidas não é mais usada). */
+    /** Avaliações de uma obra; "mais votadas" ordena por likes menos dislikes (a coluna curtidas não é mais usada). */
     @Query(value = """
             SELECT a.id FROM avaliacoes a
             WHERE a.obra_id = :obraId
             ORDER BY
-              CASE WHEN :maisVotadas = 1 THEN
-                   (SELECT COUNT(*) FROM votos_avaliacao v WHERE v.avaliacao_id = a.id AND v.tipo = 'UTIL')
-                   ELSE 0 END DESC,
+              CASE WHEN :maisVotadas = 1 THEN """ + VOTOS_SALDO + """
+               ELSE 0 END DESC,
+              CASE WHEN :maisVotadas = 1 THEN """ + VOTOS_LIKES + """
+               ELSE 0 END DESC,
               a.criado_em DESC, a.id DESC
             """,
             countQuery = "SELECT COUNT(*) FROM avaliacoes a WHERE a.obra_id = :obraId",

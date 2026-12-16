@@ -13,7 +13,8 @@ import styles from './HomePage.module.css';
 const LIMITE_VISITANTE = 20;
 const SETE_DIAS = 7 * 24 * 60 * 60 * 1000;
 
-const pontuacao = (a) => (a.util || 0) + (a.concordo || 0);
+// Saldo de likes menos dislikes
+const pontuacao = (a) => (a.util || 0) - (a.naoUtil || 0);
 const maisRecente = (a, b) => new Date(b.criadoEm || 0) - new Date(a.criadoEm || 0);
 
 /** "Em alta": mais votadas como úteis nos últimos 7 dias; as mais antigas vêm depois. */

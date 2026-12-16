@@ -53,7 +53,6 @@ public class AvaliacaoService implements AvaliacaoIService {
         Page<Long> ids = avaliacaoRepository.buscarIdsFiltrados(
                 tipo == null ? "" : tipo.name(),
                 generoLimpo,
-                "%" + escaparLike(generoLimpo) + "%",
                 notaMin == null ? 0 : notaMin,
                 termoLimpo,
                 "%" + escaparLike(termoLimpo) + "%",

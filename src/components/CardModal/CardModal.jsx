@@ -1,6 +1,5 @@
 import {
   ArrowLeft,
-  Check,
   ChevronLeft,
   ChevronRight,
   MoreHorizontal,
@@ -239,8 +238,6 @@ export function CardModal({
             <div className={styles.votos}>
               {botaoVoto('util', 'util', ThumbsUp, 'Útil', numeros.util)}
               {botaoVoto('util', 'naoUtil', ThumbsDown, 'Não útil', numeros.naoUtil, false)}
-              {botaoVoto('concordo', 'concordo', Check, 'Concordo', numeros.concordo)}
-              {botaoVoto('concordo', 'discordo', X, 'Discordo', numeros.discordo, false)}
               <button type="button" className={styles.voto} onClick={compartilhar} aria-label="Compartilhar" title="Compartilhar">
                 <Share size={15} />
               </button>

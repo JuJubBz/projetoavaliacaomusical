@@ -29,6 +29,12 @@ public class ObraController {
         return ResponseEntity.ok(obraService.findAll());
     }
 
+    /** Gêneros que existem nas obras e nos artistas cadastrados, para o filtro do Explorar. */
+    @GetMapping("/generos")
+    public ResponseEntity<List<String>> listarGeneros() {
+        return ResponseEntity.ok(obraService.listarGeneros());
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<ObraResponseDTO> findById(@PathVariable Long id) {
         return ResponseEntity.ok(obraService.findById(id));

@@ -17,6 +17,16 @@
   font-size: 0.88rem;
 }
 
+.rr-filters-bar > :last-child {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 768px) {
+  .rr-filters-bar > :last-child {
+    grid-column: auto;
+  }
+}
+
 .rr-filters-limpar {
   margin: -8px 0 16px;
   padding: 0;
@@ -36,7 +46,7 @@
 
 @media (min-width: 768px) {
   .rr-filters-bar {
-    grid-template-columns: repeat(4, minmax(150px, 220px));
+    grid-template-columns: repeat(3, minmax(150px, 220px));
     gap: 12px;
   }
 }

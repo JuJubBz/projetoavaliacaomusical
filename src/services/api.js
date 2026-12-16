@@ -198,10 +198,10 @@ export const api = {
   deixarDeSeguirArtista: (id) => request(`/artistas/${id}/seguir`, { method: 'DELETE' }),
 
   // === Votos e comentários (RF19 a RF23). Gravar exige token ===
-  /** tipo: UTIL, NAO_UTIL, CONCORDO ou DISCORDO. Devolve o placar da avaliação. */
+  /** tipo: UTIL (like) ou NAO_UTIL (dislike). Devolve o placar da avaliação. */
   votar: (avaliacaoId, tipo) =>
     request(`/avaliacoes/${avaliacaoId}/voto`, { method: 'PUT', body: JSON.stringify({ tipo }) }),
-  /** grupo: UTILIDADE ou CONCORDANCIA. */
+  /** grupo: UTILIDADE (like/dislike). */
   removerVoto: (avaliacaoId, grupo) => request(`/avaliacoes/${avaliacaoId}/voto/${grupo}`, { method: 'DELETE' }),
   meusVotos: () => request('/usuarios/me/votos'),
   listarComentarios: (avaliacaoId) => request(`/avaliacoes/${avaliacaoId}/comentarios`),
@@ -220,8 +220,15 @@ export const api = {
   },
 
   // === Gerenciar conta (RF07). Tudo exige token e a senha atual ===
-  alterarEmail: (novoEmail, senhaAtual) =>
-    request('/usuarios/me/email', { method: 'PUT', body: JSON.stringify({ novoEmail, senhaAtual }) }),
+  /** Troca o nome do cadastro (confirma com a senha). */
+  alterarNome: (novoNome, senhaAtual) =>
+    request('/usuarios/me/nome', { method: 'PUT', body: JSON.stringify({ novoNome, senhaAtual }) }),
+  /** Troca de e-mail, passo 1: confere a senha e manda um código para o novo endereço. O e-mail ainda não muda. */
+  solicitarTrocaEmail: (novoEmail, senhaAtual) =>
+    request('/usuarios/me/email/codigo', { method: 'POST', body: JSON.stringify({ novoEmail, senhaAtual }) }),
+  /** Troca de e-mail, passo 2: com o código certo, o e-mail muda. Devolve o usuário atualizado. */
+  confirmarTrocaEmail: (novoEmail, codigo) =>
+    request('/usuarios/me/email/confirmar', { method: 'POST', body: JSON.stringify({ novoEmail, codigo }) }),
   alterarSenha: (senhaAtual, novaSenha) =>
     request('/usuarios/me/senha', { method: 'PUT', body: JSON.stringify({ senhaAtual, novaSenha }) }),
   excluirConta: (senha) => request('/usuarios/me', { method: 'DELETE', body: JSON.stringify({ senha }) }),

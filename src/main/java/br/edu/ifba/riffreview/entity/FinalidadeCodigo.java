@@ -6,5 +6,7 @@ package br.edu.ifba.riffreview.entity;
  */
 public enum FinalidadeCodigo {
     CADASTRO,
-    RECUPERACAO_SENHA
+    RECUPERACAO_SENHA,
+    /** Confirma o novo endereço antes de trocar o e-mail da conta (Gerenciar conta). */
+    TROCA_EMAIL
 }

@@ -3,6 +3,9 @@ package br.edu.ifba.riffreview.repository;
 import br.edu.ifba.riffreview.entity.Obra;
 import br.edu.ifba.riffreview.entity.TipoObra;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -21,4 +24,11 @@ public interface ObraRepository extends JpaRepository<Obra, Long> {
     Optional<Obra> findByDeezerIdAndTipo(Long deezerId, TipoObra tipo);
 
     Optional<Obra> findFirstByTituloIgnoreCaseAndTipo(String titulo, TipoObra tipo);
+
+    @Query("SELECT DISTINCT o.genero FROM Obra o")
+    List<String> listarGeneros();
+
+    @Modifying
+    @Query("UPDATE Obra o SET o.genero = :novo WHERE LOWER(o.genero) = LOWER(:antigo)")
+    int trocarGenero(@Param("antigo") String antigo, @Param("novo") String novo);
 }

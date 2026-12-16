@@ -32,6 +32,12 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ObraService implements ObraIService {
 
+    /**
+     * Valores que não são gênero de verdade: "Música" é o provisório de quem chegou sem gênero,
+     * e "Artista" foi salvo por engano na importação de artistas do Deezer (já corrigido).
+     */
+    private static final java.util.Set<String> NAO_SAO_GENERO = java.util.Set.of("música", "artista");
+
     private final ObraRepository obraRepository;
     private final ArtistaRepository artistaRepository;
     private final AvaliacaoRepository avaliacaoRepository;
@@ -79,7 +85,7 @@ public class ObraService implements ObraIService {
             }
         }
 
-        // "Mais votadas" conta os votos "Útil" (a coluna curtidas não é mais atualizada)
+        // "Mais votadas": likes menos dislikes (a coluna curtidas não é mais atualizada)
         Pageable pageable = PageRequest.of(Math.max(0, pagina), Math.min(Math.max(tamanho, 1), 100));
         Page<Long> paginaBruta = avaliacaoRepository.buscarIdsDaObra(id, AvaliacaoService.maisVotadas(ordem), pageable);
         List<Avaliacao> avaliacoes = paginaBruta.isEmpty() ? List.of()
@@ -134,5 +140,22 @@ public class ObraService implements ObraIService {
     private Obra buscarOuFalhar(Long id) {
         return obraRepository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Obra não encontrada: " + id));
+    }
+
+    /**
+     * Gêneros que aparecem nas obras e nos artistas, sem repetir (ignorando maiúsculas) e em ordem
+     * alfabética do português. "Música" e "Artista" ficam de fora (ver NAO_SAO_GENERO).
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> listarGeneros() {
+        Map<String, String> unicos = new LinkedHashMap<>();
+        java.util.stream.Stream.concat(obraRepository.listarGeneros().stream(), artistaRepository.listarGeneros().stream())
+                .filter(g -> g != null && !g.isBlank())
+                .map(String::trim)
+                .filter(g -> !NAO_SAO_GENERO.contains(g.toLowerCase(java.util.Locale.ROOT)))
+                .forEach(g -> unicos.putIfAbsent(g.toLowerCase(java.util.Locale.ROOT), g));
+        java.text.Collator ordem = java.text.Collator.getInstance(java.util.Locale.of("pt", "BR"));
+        return unicos.values().stream().sorted(ordem).toList();
     }
 }

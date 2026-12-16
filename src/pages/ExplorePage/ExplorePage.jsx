@@ -6,11 +6,10 @@ import './ExplorePage.css';
 
 /**
  * Tela "Explorar" (PDF pág. 3):
- * Grade de cards com filtros por: tipo (artista, álbum, música), gênero, nota mínima e ordem.
+ * Grade de cards com filtros por: tipo (artista, álbum, música), nota mínima e ordem.
  */
 export function ExplorePage({ onAbrirCard, onCurtirCard, versaoFeed }) {
   const [tipo, setTipo] = useState('');
-  const [genero, setGenero] = useState('');
   const [notaMin, setNotaMin] = useState('');
   const [ordem, setOrdem] = useState('recentes');
   const [avaliacoes, setAvaliacoes] = useState([]);
@@ -21,11 +20,10 @@ export function ExplorePage({ onAbrirCard, onCurtirCard, versaoFeed }) {
   const [erro, setErro] = useState('');
   const geracao = useRef(0);
 
-  const filtrosAtivos = Boolean(tipo || genero.trim() || notaMin || ordem !== 'recentes');
+  const filtrosAtivos = Boolean(tipo || notaMin || ordem !== 'recentes');
   /** Volta tudo ao padrão: a lista recarrega com todas as avaliações, das mais recentes para as antigas. */
   const limparFiltros = () => {
     setTipo('');
-    setGenero('');
     setNotaMin('');
     setOrdem('recentes');
   };
@@ -42,7 +40,6 @@ export function ExplorePage({ onAbrirCard, onCurtirCard, versaoFeed }) {
     setErro('');
     const filtros = {
       tipo: tipo || undefined,
-      genero: genero || undefined,
       notaMin: notaMin || undefined,
       ordem,
     };
@@ -63,7 +60,7 @@ export function ExplorePage({ onAbrirCard, onCurtirCard, versaoFeed }) {
     return () => {
       ativo = false;
     };
-  }, [tipo, genero, notaMin, ordem, versaoFeed]);
+  }, [tipo, notaMin, ordem, versaoFeed]);
 
   const carregarMais = async () => {
     if (carregandoMais || !temProxima) return;
@@ -74,7 +71,6 @@ export function ExplorePage({ onAbrirCard, onCurtirCard, versaoFeed }) {
     try {
       const resultado = await dados.listarAvaliacoesPagina({
         tipo: tipo || undefined,
-        genero: genero || undefined,
         notaMin: notaMin || undefined,
         ordem,
       }, proximaPagina);
@@ -93,7 +89,7 @@ export function ExplorePage({ onAbrirCard, onCurtirCard, versaoFeed }) {
     <section className="rr-explore">
       <h1 className="page-title">Explorar</h1>
       <p className="page-subtitle">
-        Filtre avaliações por tipo de obra, gênero musical, nota e ordenação.
+        Filtre avaliações por tipo de obra, nota e ordenação.
       </p>
 
       <div className="rr-filters-bar">
@@ -103,14 +99,6 @@ export function ExplorePage({ onAbrirCard, onCurtirCard, versaoFeed }) {
           <option value="ALBUM">Álbuns</option>
           <option value="ARTISTA">Artistas</option>
         </select>
-
-        <input
-          type="text"
-          placeholder="Gênero (ex.: MPB, Indie...)"
-          value={genero}
-          onChange={(e) => setGenero(e.target.value)}
-          aria-label="Filtrar por gênero"
-        />
 
         <select value={notaMin} onChange={(e) => setNotaMin(e.target.value)} aria-label="Filtrar por nota">
           <option value="">Qualquer nota</option>

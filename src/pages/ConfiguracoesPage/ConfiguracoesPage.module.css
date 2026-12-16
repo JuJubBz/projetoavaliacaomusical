@@ -412,6 +412,17 @@
   background: var(--neutro-fundo);
 }
 
+/* Passo do código na troca de e-mail (reaproveita a tela do cadastro, num tamanho menor) */
+.passoCodigo h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.passoCodigo h3 + p {
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
 .zonaPerigo {
   display: flex;
   flex-direction: column;

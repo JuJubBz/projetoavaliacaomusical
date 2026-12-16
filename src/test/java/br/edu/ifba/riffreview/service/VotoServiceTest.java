@@ -6,6 +6,7 @@ import br.edu.ifba.riffreview.entity.TipoVoto;
 import br.edu.ifba.riffreview.entity.Usuario;
 import br.edu.ifba.riffreview.entity.VotoAvaliacao;
 import br.edu.ifba.riffreview.exception.RecursoNaoEncontradoException;
+import br.edu.ifba.riffreview.exception.RegraNegocioException;
 import br.edu.ifba.riffreview.repository.AvaliacaoRepository;
 import br.edu.ifba.riffreview.repository.UsuarioRepository;
 import br.edu.ifba.riffreview.repository.VotoAvaliacaoRepository;
@@ -65,7 +66,13 @@ class VotoServiceTest {
     @Test
     void votarEmAvaliacaoQueNaoExisteDa404() {
         when(avaliacaoRepository.findById(99L)).thenReturn(Optional.empty());
-        assertThrows(RecursoNaoEncontradoException.class, () -> votoService.votar(99L, TipoVoto.CONCORDO, 1L));
+        assertThrows(RecursoNaoEncontradoException.class, () -> votoService.votar(99L, TipoVoto.UTIL, 1L));
         verify(votoRepository, never()).save(any());
+    }
+
+    @Test
+    void concordoEDiscordoNaoSaoMaisAceitos() {
+        assertThrows(RegraNegocioException.class, () -> votoService.votar(1L, TipoVoto.CONCORDO, 1L));
+        assertThrows(RegraNegocioException.class, () -> votoService.votar(1L, TipoVoto.DISCORDO, 1L));
     }
 }

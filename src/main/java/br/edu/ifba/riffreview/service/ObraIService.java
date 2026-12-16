@@ -16,4 +16,7 @@ public interface ObraIService {
     ObraDetalheResponseDTO findDetalheById(Long id, String ordem, int pagina, int tamanho);
 
     ObraResponseDTO cadastrarManual(ObraManualRequestDTO dto);
+
+    /** Gêneros cadastrados (obras e artistas), sem repetir e em ordem alfabética. */
+    List<String> listarGeneros();
 }

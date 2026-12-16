@@ -263,12 +263,18 @@ function filtrarAvaliacoesDeExemplo(filtros = {}) {
   const genero = (filtros.genero || '').trim().toLowerCase();
   const lista = avaliacoesDeExemplo()
     .filter((a) => !filtros.tipo || a.obraTipo === filtros.tipo)
-    .filter((a) => !genero || [a.obraGenero, a.artistaGenero].some((g) => (g || '').toLowerCase().includes(genero)))
+    .filter((a) => !genero || [a.obraGenero, a.artistaGenero].some((g) => (g || '').toLowerCase() === genero))
     .filter((a) => !filtros.notaMin || Number(a.nota) >= Number(filtros.notaMin))
     .filter((a) => !termo || relevancia(a, termo) > 0 || (a.texto || '').toLowerCase().includes(termo));
   const data = (a) => new Date(a.criadoEm || 0).getTime() || 0;
-  const votos = (a) => (filtros.ordem === 'mais_votadas' ? a.util || 0 : 0);
-  lista.sort((a, b) => relevancia(b, termo) - relevancia(a, termo) || votos(b) - votos(a) || data(b) - data(a));
+  // "Mais votadas": likes menos dislikes; empate, mais likes primeiro (igual ao back-end)
+  const maisVotadas = filtros.ordem === 'mais_votadas';
+  const saldo = (a) => (maisVotadas ? (a.util || 0) - (a.naoUtil || 0) : 0);
+  const likes = (a) => (maisVotadas ? a.util || 0 : 0);
+  lista.sort(
+    (a, b) =>
+      relevancia(b, termo) - relevancia(a, termo) || saldo(b) - saldo(a) || likes(b) - likes(a) || data(b) - data(a),
+  );
   return lista;
 }
 
@@ -611,18 +617,38 @@ export function erroDaSenha(senha) {
   return '';
 }
 
-export function alterarEmail(usuario, novoEmail, senhaAtual) {
+/**
+ * Troca de e-mail em dois passos: a senha confirma que é a pessoa e o código chega no novo endereço.
+ * Só funciona com conta do servidor: sem servidor não há como mandar o código.
+ */
+export function solicitarTrocaEmail(usuario, novoEmail, senhaAtual) {
+  if (!temSessaoNaApi()) return Promise.reject(erroConta('Para trocar o e-mail, entre com uma conta conectada ao servidor.'));
+  return apenasNaApi(() => api.solicitarTrocaEmail(novoEmail.trim(), senhaAtual));
+}
+
+export function confirmarTrocaEmail(usuario, novoEmail, codigo) {
+  if (!temSessaoNaApi()) return Promise.reject(erroConta('Para trocar o e-mail, entre com uma conta conectada ao servidor.'));
+  return apenasNaApi(async () => normalizarUsuario(await api.confirmarTrocaEmail(novoEmail.trim(), codigo)));
+}
+
+/** Troca o nome do cadastro, sempre confirmando com a senha atual. */
+export function alterarNome(usuario, novoNome, senhaAtual) {
+  const nome = novoNome.trim().replace(/\s+/g, ' ');
   return gravando(
-    async () => normalizarUsuario(await api.alterarEmail(novoEmail, senhaAtual)),
+    async () => normalizarUsuario(await api.alterarNome(nome, senhaAtual)),
     () =>
-      mexerNaContaLocal(usuario, senhaAtual, (conta, contas) => {
-        const email = novoEmail.trim().toLowerCase();
-        if (email === conta.email) throw erroConta('Esse já é o seu e-mail.');
-        if (email === CONTA_DEMO.email || contas.some((c) => c.email === email)) {
-          throw erroConta('Já existe uma conta com este e-mail.', 409);
+      mexerNaContaLocal(usuario, senhaAtual, (conta) => {
+        if (nome.length < 2) throw erroConta('O nome deve ter de 2 a 120 caracteres.');
+        if (nome === conta.nome) throw erroConta('Esse já é o nome da sua conta.');
+        conta.nome = nome;
+        // Uma cópia antiga do nome no perfil salvo no navegador passaria por cima da conta
+        const salvos = lerPerfisLocais();
+        const chave = `local:${usuario.id}`;
+        if (salvos[chave]?.nome !== undefined) {
+          delete salvos[chave].nome;
+          localStorage.setItem(CHAVE_PERFIS, JSON.stringify(salvos));
         }
-        conta.email = email;
-        return { ...usuario, email };
+        return { ...usuario, nome };
       }),
   );
 }
@@ -743,12 +769,15 @@ export function atualizarPerfil(usuario, campos) {
       const atual = await api.buscarMeuPerfil();
       // Foto nova vai primeiro para o armazenamento de imagens; no perfil fica só o caminho
       const comFoto = campos.foto === undefined ? campos : { ...campos, foto: await guardarImagem(campos.foto) };
-      return normalizarUsuario(await api.atualizarUsuario({ ...atual, ...camposParaApi(comFoto), id: usuario.id }));
+      // Nome do cadastro e e-mail não vão por aqui: têm fluxo próprio com senha e código (o servidor ignora)
+      const { nome: _nome, email: _email, ...resto } = { ...atual, ...camposParaApi(comFoto) };
+      return normalizarUsuario(await api.atualizarUsuario({ ...resto, id: usuario.id }));
     },
     async () => {
       const salvos = lerPerfisLocais();
       const chave = `${usuario.origem || 'local'}:${usuario.id}`;
-      salvos[chave] = { ...salvos[chave], ...campos };
+      const { nome: _nome, email: _email, ...permitidos } = campos;
+      salvos[chave] = { ...salvos[chave], ...permitidos };
       localStorage.setItem(CHAVE_PERFIS, JSON.stringify(salvos));
       return perfilLocal(usuario.id) || { ...usuario, ...campos };
     },

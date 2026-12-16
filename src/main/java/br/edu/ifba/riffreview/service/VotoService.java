@@ -1,5 +1,6 @@
 package br.edu.ifba.riffreview.service;
 
+import br.edu.ifba.riffreview.exception.RegraNegocioException;
 import br.edu.ifba.riffreview.dto.MeuVotoDTO;
 import br.edu.ifba.riffreview.dto.VotosResponseDTO;
 import br.edu.ifba.riffreview.entity.Avaliacao;
@@ -33,6 +34,10 @@ public class VotoService implements VotoIService {
     @Override
     @Transactional
     public VotosResponseDTO votar(Long avaliacaoId, TipoVoto tipo, Long usuarioLogadoId) {
+        // Concordo/Discordo saíram da interface: sobraram só like e dislike. Os votos antigos ficam no banco.
+        if (tipo == null || tipo.getGrupo() != GrupoVoto.UTILIDADE) {
+            throw new RegraNegocioException("Só dá para votar com like ou dislike.");
+        }
         Avaliacao avaliacao = buscarAvaliacao(avaliacaoId);
         VotoAvaliacao voto = votoRepository
                 .findByUsuarioIdAndAvaliacaoIdAndGrupo(usuarioLogadoId, avaliacaoId, tipo.getGrupo())

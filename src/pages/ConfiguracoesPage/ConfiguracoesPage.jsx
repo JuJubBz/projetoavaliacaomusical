@@ -8,6 +8,7 @@ import { useTema } from '../../context/TemaContext';
 import { useUi } from '../../context/UiContext';
 import { GENEROS } from '../../data/exemplo';
 import { useNomeUsuarioNoServidor } from '../../hooks/useNomeUsuarioNoServidor';
+import { VerificacaoCodigo } from '../Auth/VerificacaoCodigo';
 import * as dados from '../../services/dados';
 import { reduzirFoto } from '../../utils/foto';
 import { VERSAO_TERMOS } from '../TermosPage/TermosPage';
@@ -104,7 +105,6 @@ function SecaoPerfil({ usuario, atualizarSessao, navegar }) {
   useEffect(() => {
     if (!carregado) return;
     setForm({
-      nome: carregado.nome || '',
       nomeExibicao: nomePublico(carregado),
       username: carregado.username || perfil?.username || sugerirUsername(carregado.nome),
       bio: carregado.bio || perfil?.bio || '',
@@ -125,7 +125,6 @@ function SecaoPerfil({ usuario, atualizarSessao, navegar }) {
     : !usernameDisponivel(form.username) || noServidor === 'ocupado'
       ? 'Este nome de usuário já está em uso.'
       : '';
-  const erroNome = form.nome.trim().length < 2 ? 'Digite o nome do cadastro.' : '';
   const erroPublico = form.nomeExibicao.trim().length < 2 ? 'Digite como quer aparecer para os outros.' : '';
 
   const escolherFoto = (e) => {
@@ -143,19 +142,19 @@ function SecaoPerfil({ usuario, atualizarSessao, navegar }) {
 
   const salvar = async (e) => {
     e.preventDefault();
-    if (erroUsername || erroNome || erroPublico) return;
+    if (erroUsername || erroPublico) return;
     setSalvando(true);
     try {
-      const nome = form.nome.trim();
+      // Nome do cadastro e e-mail mudam só em Conta, com senha (e código, no caso do e-mail)
+      const nome = (carregado.nome || '').trim();
       // Se o nome público for igual ao do cadastro, não precisa guardar duas vezes
       const nomeExibicao = form.nomeExibicao.trim() === nome ? '' : form.nomeExibicao.trim();
-      const campos = { nome, nomeExibicao, bio: form.bio.trim(), username: form.username, foto: form.foto, generos: form.generos };
+      const campos = { nomeExibicao, bio: form.bio.trim(), username: form.username, foto: form.foto, generos: form.generos };
       const salvo = await dados.atualizarPerfil(usuario, campos);
       // Cópia no navegador para o modo de exemplo (sem servidor)
       salvarPerfil({ foto: form.foto, username: form.username, generos: form.generos, bio: form.bio.trim() });
       atualizarSessao({
         ...usuario,
-        nome: salvo?.nome ?? nome,
         nomeExibicao: salvo?.nomeExibicao ?? nomeExibicao,
         username: salvo?.username ?? form.username,
         foto: salvo?.foto !== undefined ? salvo.foto : form.foto,
@@ -216,10 +215,6 @@ function SecaoPerfil({ usuario, atualizarSessao, navegar }) {
           </div>
         </Campo>
       </div>
-
-      <Campo id="cfg-nome" rotulo="Nome do cadastro" ajuda="Só você vê. Fica guardado na sua conta." erro={erroNome}>
-        <input id="cfg-nome" value={form.nome} maxLength={120} onChange={(e) => mudar('nome', e.target.value)} />
-      </Campo>
 
       <Campo id="cfg-bio" rotulo="Bio" ajuda={`${form.bio.length}/${LIMITE_BIO}`}>
         <textarea id="cfg-bio" value={form.bio} maxLength={LIMITE_BIO} onChange={(e) => mudar('bio', e.target.value)} />
@@ -386,7 +381,7 @@ function SecaoConta({ usuario, navegar }) {
   const { atualizarSessao, sair } = useAuth();
   const { avisar } = useUi();
   const [conta, setConta] = useState(usuario);
-  // Qual formulário está aberto: 'email', 'senha', 'excluir' ou null
+  // Qual formulário está aberto: 'nome', 'email', 'senha', 'excluir' ou null
   const [aberto, setAberto] = useState(null);
 
   // Data e versão do aceite vêm do /me (a sessão de quem entrou antes pode não ter)
@@ -414,12 +409,39 @@ function SecaoConta({ usuario, navegar }) {
     <div className={styles.cartao}>
       <h2>Conta</h2>
 
+      {/* Nome do cadastro */}
+      <div className={styles.linhaConta}>
+        <div>
+          <span className={styles.rotulo}>Nome do cadastro</span>
+          <p className={styles.valorConta}>{conta.nome || usuario.nome}</p>
+          <span className={styles.ajuda}>Só você vê. Para trocar, confirme com a sua senha.</span>
+        </div>
+        {aberto !== 'nome' && (
+          <button type="button" className="btn btn-outline" onClick={() => setAberto('nome')}>
+            Alterar nome
+          </button>
+        )}
+      </div>
+      {aberto === 'nome' && (
+        <FormNome
+          usuario={usuario}
+          nomeAtual={conta.nome || usuario.nome || ''}
+          onCancelar={fechar}
+          onSalvo={(nome) => {
+            atualizarSessao({ ...usuario, nome });
+            setConta((c) => ({ ...c, nome }));
+            fechar();
+            avisar('Nome alterado');
+          }}
+        />
+      )}
+
       {/* E-mail */}
       <div className={styles.linhaConta}>
         <div>
           <span className={styles.rotulo}>E-mail</span>
-          <p className={styles.valorConta}>{usuario.email}</p>
-          <span className={styles.ajuda}>Usado para entrar. Não aparece para ninguém.</span>
+          <p className={styles.valorConta}>{conta.email || usuario.email}</p>
+          <span className={styles.ajuda}>Usado para entrar. Não aparece para ninguém. Para trocar, confirme o novo endereço com um código.</span>
         </div>
         {aberto !== 'email' && (
           <button type="button" className="btn btn-outline" onClick={() => setAberto('email')}>
@@ -433,6 +455,7 @@ function SecaoConta({ usuario, navegar }) {
           onCancelar={fechar}
           onSalvo={(email) => {
             atualizarSessao({ ...usuario, email });
+            setConta((c) => ({ ...c, email }));
             fechar();
             avisar('E-mail alterado');
           }}
@@ -525,31 +548,69 @@ function SecaoConta({ usuario, navegar }) {
 /** Erro que veio da API ou do modo de exemplo, para mostrar embaixo do formulário. */
 const mensagemDe = (err) => err?.message || 'Não deu para salvar agora. Tente de novo.';
 
+/**
+ * Troca de e-mail em dois passos. 1) novo e-mail + senha: o servidor manda um código para o novo
+ * endereço. 2) o código: só aí o e-mail muda. Antes disso nada é alterado na conta.
+ */
 function FormEmail({ usuario, onCancelar, onSalvo }) {
   const [novoEmail, setNovoEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState('');
-  const [salvando, setSalvando] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  // Depois que o código sai: { email, reenvioEmSegundos }
+  const [codigo, setCodigo] = useState(null);
   const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(novoEmail.trim());
 
-  const salvar = async (e) => {
+  const pedirCodigo = async (e) => {
     e.preventDefault();
     if (!emailValido) return setErro('Digite um e-mail válido.');
+    if (novoEmail.trim().toLowerCase() === (usuario.email || '').toLowerCase()) return setErro('Esse já é o seu e-mail.');
     if (!senha) return setErro('Digite sua senha atual.');
-    setSalvando(true);
+    setEnviando(true);
     setErro('');
     try {
-      const salvo = await dados.alterarEmail(usuario, novoEmail.trim(), senha);
-      onSalvo(salvo?.email || novoEmail.trim().toLowerCase());
+      const resposta = await dados.solicitarTrocaEmail(usuario, novoEmail, senha);
+      setCodigo({ email: novoEmail.trim().toLowerCase(), reenvioEmSegundos: resposta?.reenvioEmSegundos ?? 60 });
     } catch (err) {
       setErro(mensagemDe(err));
-      setSalvando(false);
+    } finally {
+      setEnviando(false);
     }
   };
 
+  const confirmar = async (digitado) => {
+    const salvo = await dados.confirmarTrocaEmail(usuario, codigo.email, digitado);
+    onSalvo(salvo?.email || codigo.email);
+  };
+
+  if (codigo) {
+    return (
+      <div className={`${styles.formConta} ${styles.passoCodigo}`}>
+        <VerificacaoCodigo
+          tituloComo="h3"
+          titulo="Confirme o novo e-mail"
+          descricao="Digite o código de 4 números que enviamos para"
+          email={codigo.email}
+          rotuloBotao="Confirmar e trocar e-mail"
+          reenvioInicial={codigo.reenvioEmSegundos}
+          avisoInicial="Código enviado. Seu e-mail só muda depois que você confirmar."
+          onConfirmar={confirmar}
+          onReenviar={() => dados.solicitarTrocaEmail(usuario, codigo.email, senha)}
+          onVoltar={() => setCodigo(null)}
+          rotuloVoltar="Usar outro e-mail"
+        />
+        <div className={styles.botoes}>
+          <button type="button" className="btn btn-outline" onClick={onCancelar}>
+            Cancelar
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <form className={styles.formConta} onSubmit={salvar} noValidate>
-      <Campo id="conta-email" rotulo="Novo e-mail">
+    <form className={styles.formConta} onSubmit={pedirCodigo} noValidate>
+      <Campo id="conta-email" rotulo="Novo e-mail" ajuda="Vamos mandar um código para esse endereço.">
         <input id="conta-email" type="email" value={novoEmail} autoComplete="email" autoFocus onChange={(e) => setNovoEmail(e.target.value)} />
       </Campo>
       <Campo id="conta-email-senha" rotulo="Senha atual" ajuda="Para confirmar que é você.">
@@ -560,8 +621,53 @@ function FormEmail({ usuario, onCancelar, onSalvo }) {
         <button type="button" className="btn btn-outline" onClick={onCancelar}>
           Cancelar
         </button>
+        <button type="submit" className="btn btn-primary" disabled={enviando}>
+          {enviando ? 'Enviando...' : 'Enviar código'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Troca o nome do cadastro. A senha atual confirma que é a própria pessoa. */
+function FormNome({ usuario, nomeAtual, onCancelar, onSalvo }) {
+  const [nome, setNome] = useState(nomeAtual);
+  const [senha, setSenha] = useState('');
+  const [erro, setErro] = useState('');
+  const [salvando, setSalvando] = useState(false);
+
+  const salvar = async (e) => {
+    e.preventDefault();
+    const limpo = nome.trim().replace(/\s+/g, ' ');
+    if (limpo.length < 2) return setErro('Digite o nome do cadastro.');
+    if (limpo === nomeAtual.trim()) return setErro('Esse já é o nome da sua conta.');
+    if (!senha) return setErro('Digite sua senha atual.');
+    setSalvando(true);
+    setErro('');
+    try {
+      const salvo = await dados.alterarNome(usuario, limpo, senha);
+      onSalvo(salvo?.nome || limpo);
+    } catch (err) {
+      setErro(mensagemDe(err));
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <form className={styles.formConta} onSubmit={salvar} noValidate>
+      <Campo id="conta-nome" rotulo="Novo nome do cadastro">
+        <input id="conta-nome" value={nome} maxLength={120} autoComplete="name" autoFocus onChange={(e) => setNome(e.target.value)} />
+      </Campo>
+      <Campo id="conta-nome-senha" rotulo="Senha atual" ajuda="Para confirmar que é você.">
+        <input id="conta-nome-senha" type="password" value={senha} autoComplete="current-password" onChange={(e) => setSenha(e.target.value)} />
+      </Campo>
+      {erro && <p className={styles.erro} role="alert">{erro}</p>}
+      <div className={styles.botoes}>
+        <button type="button" className="btn btn-outline" onClick={onCancelar}>
+          Cancelar
+        </button>
         <button type="submit" className="btn btn-primary" disabled={salvando}>
-          {salvando ? 'Salvando...' : 'Salvar e-mail'}
+          {salvando ? 'Salvando...' : 'Salvar nome'}
         </button>
       </div>
     </form>

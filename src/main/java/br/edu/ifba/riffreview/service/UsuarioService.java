@@ -155,7 +155,7 @@ public class UsuarioService implements UsuarioIService {
         Usuario existente = usuarioRepository.findById(dto.id())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado: " + dto.id()));
 
-        existente.setNome(dto.nome().trim());
+        // Nome do cadastro e e-mail não mudam por aqui (ver ContaService: exigem senha ou código)
         // null = o front antigo não mandou o campo; mantém o que já estava salvo
         if (dto.nomeExibicao() != null) {
             existente.setNomeExibicao(limparTexto(dto.nomeExibicao()));

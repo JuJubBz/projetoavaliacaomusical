@@ -72,21 +72,35 @@ public class EmailService {
     }
 
     private static String assunto(FinalidadeCodigo finalidade, String codigo) {
-        return finalidade == FinalidadeCodigo.CADASTRO
-                ? codigo + " é o seu código para confirmar o e-mail no RiffReview"
-                : codigo + " é o seu código para redefinir a senha do RiffReview";
+        return switch (finalidade) {
+            case CADASTRO -> codigo + " é o seu código para confirmar o e-mail no RiffReview";
+            case RECUPERACAO_SENHA -> codigo + " é o seu código para redefinir a senha do RiffReview";
+            case TROCA_EMAIL -> codigo + " é o seu código para confirmar o novo e-mail no RiffReview";
+        };
+    }
+
+    private static String titulo(FinalidadeCodigo finalidade) {
+        return switch (finalidade) {
+            case CADASTRO -> "Confirme seu e-mail";
+            case RECUPERACAO_SENHA -> "Redefinir sua senha";
+            case TROCA_EMAIL -> "Confirme o novo e-mail";
+        };
     }
 
     private static String explicacao(FinalidadeCodigo finalidade) {
-        return finalidade == FinalidadeCodigo.CADASTRO
-                ? "Use o código abaixo para confirmar seu e-mail e terminar de criar sua conta no RiffReview."
-                : "Recebemos um pedido para redefinir a senha da sua conta no RiffReview. Use o código abaixo para criar uma nova senha.";
+        return switch (finalidade) {
+            case CADASTRO -> "Use o código abaixo para confirmar seu e-mail e terminar de criar sua conta no RiffReview.";
+            case RECUPERACAO_SENHA -> "Recebemos um pedido para redefinir a senha da sua conta no RiffReview. Use o código abaixo para criar uma nova senha.";
+            case TROCA_EMAIL -> "Recebemos um pedido para usar este endereço na sua conta do RiffReview. Use o código abaixo para confirmar a troca.";
+        };
     }
 
     private static String rodape(FinalidadeCodigo finalidade) {
-        return finalidade == FinalidadeCodigo.CADASTRO
-                ? "Se você não tentou criar uma conta no RiffReview, ignore este e-mail."
-                : "Se você não pediu para trocar a senha, ignore este e-mail. Sua senha atual continua valendo.";
+        return switch (finalidade) {
+            case CADASTRO -> "Se você não tentou criar uma conta no RiffReview, ignore este e-mail.";
+            case RECUPERACAO_SENHA -> "Se você não pediu para trocar a senha, ignore este e-mail. Sua senha atual continua valendo.";
+            case TROCA_EMAIL -> "Se você não pediu essa troca, ignore este e-mail. Nada muda sem o código.";
+        };
     }
 
     static String textoSimples(FinalidadeCodigo finalidade, String codigo) {
@@ -100,7 +114,7 @@ public class EmailService {
 
     /** HTML com estilos inline e tabelas, que é o que os leitores de e-mail aceitam. */
     static String html(FinalidadeCodigo finalidade, String codigo) {
-        String titulo = finalidade == FinalidadeCodigo.CADASTRO ? "Confirme seu e-mail" : "Redefinir sua senha";
+        String titulo = titulo(finalidade);
         StringBuilder digitos = new StringBuilder();
         for (char digito : codigo.toCharArray()) {
             digitos.append("<td style=\"padding:0 4px;\"><div style=\"width:52px;height:60px;line-height:60px;"

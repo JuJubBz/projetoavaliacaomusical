@@ -93,17 +93,18 @@ public class DeezerService implements DeezerIService {
                     avaliacaoRepository.contarPorObra(obra.getId()));
         }
 
+        String generoDoItem = generoReal(item.genero());
         Artista artista = obterOuCriarArtista(
                 item.deezerArtistaId(),
                 item.artistaNome(),
                 item.artistaFotoUrl(),
-                item.genero());
+                generoDoItem);
 
         Obra novaObra = new Obra();
         novaObra.setDeezerId(item.deezerId());
         novaObra.setTitulo(firstNonBlank(item.titulo(), artista.getNome()));
         novaObra.setTipo(item.tipo());
-        novaObra.setGenero(firstNonBlank(item.genero(), artista.getGenero(), "Música"));
+        novaObra.setGenero(firstNonBlank(generoDoItem, artista.getGenero(), "Música"));
         novaObra.setAnoLancamento(item.anoLancamento());
         novaObra.setCapaUrl(firstNonBlank(item.capaUrl(), artista.getFotoUrl()));
         novaObra.setTrechoAudioUrl(item.trechoAudioUrl() == null ? "" : item.trechoAudioUrl());
@@ -134,7 +135,7 @@ public class DeezerService implements DeezerIService {
         String nome = firstNonBlank(item.artistaNome(), item.titulo());
         String foto = firstNonBlank(item.artistaFotoUrl(), item.capaUrl());
 
-        Artista artista = obterOuCriarArtista(dId, nome, foto, item.genero());
+        Artista artista = obterOuCriarArtista(dId, nome, foto, generoReal(item.genero()));
         return artistaMapper.toResponse(
                 artista,
                 avaliacaoRepository.calcularMediaPorArtista(artista.getId()),
@@ -231,6 +232,14 @@ public class DeezerService implements DeezerIService {
         if (mudou) {
             artistaRepository.save(artista);
         }
+    }
+
+    /**
+     * Gênero que veio do Deezer, ou null. Versões antigas mandavam a palavra "Artista" no lugar
+     * do gênero (o front pode reenviar um resultado de busca antigo), e isso não é gênero.
+     */
+    static String generoReal(String genero) {
+        return genero == null || genero.isBlank() || "Artista".equalsIgnoreCase(genero.trim()) ? null : genero.trim();
     }
 
     private Artista obterOuCriarArtista(Long deezerArtistaId, String nome, String fotoUrl, String genero) {
@@ -423,7 +432,8 @@ public class DeezerService implements DeezerIService {
                                 art.id(),
                                 art.name(),
                                 TipoObra.ARTISTA,
-                                "Artista",
+                                // A busca de artistas do Deezer não informa gênero: fica vazio (vira "Música" ao importar)
+                                null,
                                 null,
                                 foto,
                                 "",

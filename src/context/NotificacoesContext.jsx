@@ -62,7 +62,8 @@ export function NotificacoesProvider({ children }) {
 
       // 2. Votos recebidos nas minhas avaliações
       (minhasAvaliacoes || []).forEach((av) => {
-        const total = (av.util || 0) + (av.concordo || 0);
+        // Só os likes (Útil) viram aviso; dislike não gera notificação
+        const total = av.util || 0;
         if (total > 0) {
           lista.push({
             id: `votos-${av.id}-${total}`,

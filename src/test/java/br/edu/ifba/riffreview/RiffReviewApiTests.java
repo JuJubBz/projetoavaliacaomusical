@@ -146,6 +146,18 @@ class RiffReviewApiTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"senhaAtual\":\"a1234567\",\"novaSenha\":\"b1234567\"}"))
                 .andExpect(status().isUnauthorized());
+        mockMvcComSeguranca().perform(put("/api/usuarios/me/nome")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"novoNome\":\"Outro\",\"senhaAtual\":\"a1234567\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvcComSeguranca().perform(post("/api/usuarios/me/email/codigo")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"novoEmail\":\"x@exemplo.com\",\"senhaAtual\":\"a1234567\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvcComSeguranca().perform(post("/api/usuarios/me/email/confirmar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"novoEmail\":\"x@exemplo.com\",\"codigo\":\"1234\"}"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -249,5 +261,14 @@ class RiffReviewApiTests {
                         .param("ordem", "mais_votadas"))
                 .andExpect(status().isOk())
                 .andExpect(header().exists("X-Total-Elements"));
+    }
+
+    @Test
+    void generosCadastradosSaoPublicosESemValoresQueNaoSaoGenero() throws Exception {
+        mockMvcComSeguranca().perform(get("/api/obras/generos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$[?(@ == 'Música')]").isEmpty())
+                .andExpect(jsonPath("$[?(@ == 'Artista')]").isEmpty());
     }
 }

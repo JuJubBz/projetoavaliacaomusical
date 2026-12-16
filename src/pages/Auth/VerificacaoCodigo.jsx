@@ -17,6 +17,7 @@ function formatarTempo(segundos) {
  *
  * onConfirmar(codigo) faz a chamada e lança erro com a mensagem a mostrar.
  * onReenviar() pede outro código e devolve { reenvioEmSegundos }.
+ * tituloComo troca o h1 por outro nível quando a tela fica dentro de uma página (ex.: Configurações).
  */
 export function VerificacaoCodigo({
   titulo,
@@ -30,6 +31,7 @@ export function VerificacaoCodigo({
   onReenviar,
   onVoltar,
   rotuloVoltar = 'Usar outro e-mail',
+  tituloComo: Titulo = 'h1',
 }) {
   const [digitos, setDigitos] = useState(VAZIO);
   const [erro, setErro] = useState(erroInicial);
@@ -148,7 +150,7 @@ export function VerificacaoCodigo({
 
   return (
     <>
-      <h1 className={styles.titulo}>{titulo}</h1>
+      <Titulo className={styles.titulo}>{titulo}</Titulo>
       <p className={styles.subtitulo}>
         {descricao} <strong className={styles.emailDestaque}>{email}</strong>
       </p>
