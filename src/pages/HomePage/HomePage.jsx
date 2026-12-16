@@ -347,7 +347,7 @@ function SugestoesDePerfis({ onIrParaAutor, limite = 5 }) {
           return (
             <li key={u.id}>
               <button type="button" className={styles.sugestaoPessoa} onClick={() => onIrParaAutor?.(u.id)}>
-                <Avatar nome={nome} cor={u.cor || '#14532d'} tamanho={40} comIniciais />
+                <Avatar nome={nome} foto={u.foto} cor={u.cor || '#14532d'} tamanho={40} comIniciais />
                 <span>
                   <strong>{nome}</strong>
                   {u.bio && <small>{u.bio}</small>}

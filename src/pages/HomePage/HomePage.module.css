@@ -291,7 +291,8 @@
 
 .sugestoesLista {
   display: grid;
-  grid-template-columns: 1fr;
+  /* minmax(0, 1fr): colunas iguais; um texto comprido não alarga a coluna dele */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -299,28 +300,14 @@
 }
 
 @media (min-width: 768px) {
-  .sugestoesTitulo {
-  margin: 0;
-  font-family: var(--fonte-texto);
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.sugestoesLista {
-    grid-template-columns: repeat(2, 1fr);
+  .sugestoesLista {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (min-width: 1280px) {
-  .sugestoesTitulo {
-  margin: 0;
-  font-family: var(--fonte-texto);
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.sugestoesLista {
-    grid-template-columns: repeat(4, 1fr);
+  .sugestoesLista {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -337,6 +324,7 @@
 
 .sugestaoPessoa {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 10px;
   min-width: 0;
@@ -352,6 +340,13 @@
   min-width: 0;
 }
 
+.sugestaoPessoa strong,
+.sugestaoPessoa small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .sugestaoPessoa strong {
   font-size: 14px;
 }
@@ -359,9 +354,12 @@
 .sugestaoPessoa small {
   font-size: 12px;
   color: var(--neutro-texto-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+/* O avatar e o botão Seguir não encolhem; quem cede espaço é o texto */
+.sugestaoPessoa > :first-child,
+.sugestoesLista li > :last-child {
+  flex-shrink: 0;
 }
 
 /* Movimento: as abas trocam de cor e fundo com transição */
