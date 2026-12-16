@@ -14,6 +14,7 @@ import { ARTISTAS, ARTISTAS_SUGERIDOS, AVALIACOES, CONTA_DEMO, OBRAS, USUARIOS }
 
 const CHAVE_ALTERACOES = 'riffreview_exemplo_alteracoes';
 const CHAVE_CONTAS = 'riffreview_contas_locais';
+const TAMANHO_PAGINA_AVALIACOES = 20;
 
 /* ---------- conexão com o servidor e modo de exemplo ----------
  *
@@ -90,7 +91,7 @@ if (typeof window !== 'undefined') {
 
 /** Erro sem status HTTP = o fetch nem chegou ao servidor. */
 export function ehErroDeConexao(erro) {
-  return !erro || erro.status === undefined;
+  return !erro || erro.status === undefined || erro.status === 503;
 }
 
 function erroSemConexao() {
@@ -230,12 +231,58 @@ export function normalizarAvaliacao(a) {
 
 const normalizarLista = (lista) => (Array.isArray(lista) ? lista.map(normalizarAvaliacao) : []);
 
+async function carregarTodasAsPaginas(buscarPagina) {
+  const itens = [];
+  let pagina = 0;
+  let temProxima = true;
+  while (temProxima) {
+    const resultado = await buscarPagina(pagina, TAMANHO_PAGINA_AVALIACOES);
+    itens.push(...(resultado.itens || []));
+    temProxima = Boolean(resultado.temProxima);
+    pagina += 1;
+  }
+  return itens;
+}
+
+function filtrarAvaliacoesDeExemplo(filtros = {}) {
+  const lista = avaliacoesDeExemplo()
+    .filter((a) => !filtros.tipo || a.obraTipo === filtros.tipo)
+    .filter((a) => !filtros.genero || (a.obraGenero || '').toLowerCase().includes(filtros.genero.toLowerCase()))
+    .filter((a) => !filtros.notaMin || Number(a.nota) >= Number(filtros.notaMin));
+  const data = (a) => new Date(a.criadoEm || 0).getTime() || 0;
+  if (filtros.ordem === 'mais_votadas') {
+    lista.sort((a, b) => (b.util || b.curtidas || 0) - (a.util || a.curtidas || 0) || data(b) - data(a));
+  } else {
+    lista.sort((a, b) => data(b) - data(a));
+  }
+  return lista;
+}
+
 /* ---------- avaliações ---------- */
 
 export function listarAvaliacoes() {
   return comReserva(
-    async () => normalizarLista(await api.listarAvaliacoes({ ordem: 'recentes' })),
+    async () => normalizarLista(await carregarTodasAsPaginas((pagina, tamanho) =>
+      api.listarAvaliacoesPagina({ ordem: 'recentes' }, pagina, tamanho))),
     async () => avaliacoesDeExemplo(),
+  );
+}
+
+export function listarAvaliacoesPagina(filtros = {}, pagina = 0) {
+  return comReserva(
+    async () => {
+      const resultado = await api.listarAvaliacoesPagina(filtros, pagina, TAMANHO_PAGINA_AVALIACOES);
+      return { ...resultado, itens: normalizarLista(resultado.itens) };
+    },
+    async () => {
+      const lista = filtrarAvaliacoesDeExemplo(filtros);
+      const inicio = pagina * TAMANHO_PAGINA_AVALIACOES;
+      return {
+        itens: lista.slice(inicio, inicio + TAMANHO_PAGINA_AVALIACOES),
+        temProxima: inicio + TAMANHO_PAGINA_AVALIACOES < lista.length,
+        total: lista.length,
+      };
+    },
   );
 }
 
@@ -256,7 +303,9 @@ export function buscarAvaliacao(id) {
 
 export function listarAvaliacoesDaObra(obraId) {
   return comReserva(
-    async () => normalizarLista(await api.listarAvaliacoesPorObra(obraId)),
+    async () => normalizarLista(await carregarTodasAsPaginas(async (pagina, tamanho) => {
+      return api.listarAvaliacoesPorObraPagina(obraId, pagina, tamanho);
+    })),
     async () => avaliacoesDeExemplo().filter((a) => Number(a.obraId) === Number(obraId)),
   );
 }
@@ -438,6 +487,7 @@ export function entrar(email, senha) {
   return tentandoApi(
     () => entrarNaApi(email, senha),
     async () => {
+      definirToken(null);
       const emailNormal = email.trim().toLowerCase();
       if (emailNormal === CONTA_DEMO.email && senha === CONTA_DEMO.senha) {
         const demo = USUARIOS[0];
@@ -460,6 +510,7 @@ export function cadastrar({ nome, email, senha, aceitarTermos }) {
       return entrarNaApi(email, senha);
     },
     async () => {
+      definirToken(null);
       const emailNormal = email.trim().toLowerCase();
       const contas = lerContasLocais();
       if (emailNormal === CONTA_DEMO.email || contas.some((c) => c.email === emailNormal)) {
@@ -619,7 +670,9 @@ export function buscarMeuPerfil(usuario) {
 
 export function listarAvaliacoesDoAutor(autorId) {
   return comReserva(
-    async () => normalizarLista(await api.listarAvaliacoesPorAutor(autorId)),
+    async () => normalizarLista(await carregarTodasAsPaginas(async (pagina, tamanho) => {
+      return api.listarAvaliacoesPorAutorPagina(autorId, pagina, tamanho);
+    })),
     async () => avaliacoesDeExemplo().filter((a) => Number(a.autorId) === Number(autorId)),
   );
 }

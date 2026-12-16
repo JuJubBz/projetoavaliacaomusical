@@ -1,6 +1,6 @@
 import { nomePublico } from '../../utils/formatar';
 import { Headphones, Lock, Star, Users } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar } from '../../components/Avatar/Avatar';
 import { BotaoSeguir } from '../../components/BotaoSeguir/BotaoSeguir';
 import { MasonryGrid } from '../../components/MasonryGrid/MasonryGrid';
@@ -11,7 +11,6 @@ import * as dados from '../../services/dados';
 import styles from './HomePage.module.css';
 
 const LIMITE_VISITANTE = 20;
-const LOTE = 20;
 const SETE_DIAS = 7 * 24 * 60 * 60 * 1000;
 
 const pontuacao = (a) => (a.util || 0) + (a.concordo || 0);
@@ -37,63 +36,117 @@ const CORES_HERO = ['#8b3a12', '#9a7a12', '#2b4a6e', '#3b1f4a'];
  * Visitante: faixa de apresentação, 3 destaques, abas Em alta / Recentes e até 20 cards,
  * seguidos do bloco "Crie uma conta para ver mais avaliações".
  * Logado: barra "O que você está ouvindo?", abas Para você / Recentes (amigos primeiro)
- * e rolagem que carrega 20 cards por vez.
+ * e rolagem que busca a próxima página (20 cards) no servidor quando o fim da grade aparece.
+ * Cada página é ordenada ao chegar e vai para o fim da grade, então os cards já vistos não mudam de lugar.
  */
 export function HomePage({ onAbrirCard, onIrParaAutor, navegar, versaoFeed }) {
   const { usuario, estaLogado, exigirLogin } = useAuth();
   const { perfil, ehAmigo, segue } = useSocial();
-  const [avaliacoes, setAvaliacoes] = useState([]);
+  const [lotes, setLotes] = useState([]);
+  const [temProxima, setTemProxima] = useState(false);
   const [carregando, setCarregando] = useState(true);
+  const [carregandoMais, setCarregandoMais] = useState(false);
   const [erro, setErro] = useState('');
+  const [erroMais, setErroMais] = useState('');
   const [aba, setAba] = useState('destaque');
-  const [quantidade, setQuantidade] = useState(LOTE);
   const sentinela = useRef(null);
+  // Qual carga está valendo: trocar de aba durante um pedido descarta a resposta antiga
+  const carga = useRef({ geracao: 0, pagina: 0, ocupado: false });
+
+  // Visitante em "Em alta" recebe as mais votadas; o resto vem das mais recentes
+  const ordemServidor = !estaLogado && aba === 'destaque' ? 'mais_votadas' : 'recentes';
 
   useEffect(() => {
-    let ativo = true;
+    const geracao = carga.current.geracao + 1;
+    carga.current = { geracao, pagina: 0, ocupado: true };
     setCarregando(true);
     setErro('');
+    setErroMais('');
     dados
-      .listarAvaliacoes()
-      .then((lista) => ativo && setAvaliacoes(lista))
-      .catch((err) => ativo && setErro(err.message || 'Não deu para carregar as avaliações.'))
-      .finally(() => ativo && setCarregando(false));
-    return () => {
-      ativo = false;
-    };
-  }, [versaoFeed]);
+      .listarAvaliacoesPagina({ ordem: ordemServidor }, 0)
+      .then((resultado) => {
+        if (carga.current.geracao !== geracao) return;
+        setLotes([resultado.itens || []]);
+        setTemProxima(Boolean(resultado.temProxima));
+      })
+      .catch((err) => carga.current.geracao === geracao && setErro(err.message || 'Não deu para carregar as avaliações.'))
+      .finally(() => {
+        if (carga.current.geracao !== geracao) return;
+        carga.current.ocupado = false;
+        setCarregando(false);
+      });
+  }, [versaoFeed, ordemServidor]);
 
-  // Ao trocar de aba ou entrar/sair, volta ao primeiro lote
-  useEffect(() => setQuantidade(LOTE), [aba, estaLogado]);
+  const carregarMais = useCallback(async () => {
+    const atual = carga.current;
+    if (atual.ocupado) return;
+    atual.ocupado = true;
+    const { geracao } = atual;
+    const proxima = atual.pagina + 1;
+    setCarregandoMais(true);
+    setErroMais('');
+    try {
+      const resultado = await dados.listarAvaliacoesPagina({ ordem: ordemServidor }, proxima);
+      if (carga.current.geracao !== geracao) return;
+      carga.current.pagina = proxima;
+      setLotes((anteriores) => [...anteriores, resultado.itens || []]);
+      setTemProxima(Boolean(resultado.temProxima));
+    } catch (err) {
+      if (carga.current.geracao === geracao) setErroMais(err.message || 'Não deu para carregar mais avaliações.');
+    } finally {
+      if (carga.current.geracao === geracao) {
+        carga.current.ocupado = false;
+        setCarregandoMais(false);
+      }
+    }
+  }, [ordemServidor]);
 
   const { deAmigos, outras } = useMemo(() => {
-    if (aba === 'recentes') return { deAmigos: [], outras: [...avaliacoes].sort(maisRecente) };
-    if (!estaLogado) return { deAmigos: [], outras: ordenarEmAlta(avaliacoes) };
+    // Uma avaliação nova publicada entre duas páginas empurra a lista e pode repetir um card
+    const vistos = new Set();
+    const semRepetir = lotes.map((lote) =>
+      lote.filter((a) => {
+        const chave = `${a.exemplo ? 'ex' : 'api'}-${a.id}`;
+        if (vistos.has(chave)) return false;
+        vistos.add(chave);
+        return true;
+      }),
+    );
+
+    if (aba === 'recentes') return { deAmigos: [], outras: semRepetir.flatMap((lote) => [...lote].sort(maisRecente)) };
+    if (!estaLogado) return { deAmigos: [], outras: semRepetir.flatMap(ordenarEmAlta) };
 
     // Para você: primeiro amigos, depois quem a pessoa segue e os gêneros que ela marcou
     const meus = (a) => Number(a.autorId) === Number(usuario.id);
     const generos = perfil?.generos || [];
-    const peso = (a) => (segue(a.autorId) ? 1000 : 0) + (generos.includes(a.obraGenero) ? 500 : 0) + pontuacao(a);
-    const amigos = avaliacoes.filter((a) => ehAmigo(a.autorId)).sort(maisRecente);
-    const resto = avaliacoes.filter((a) => !ehAmigo(a.autorId) && !meus(a)).sort((a, b) => peso(b) - peso(a));
-    return { deAmigos: amigos, outras: [...resto, ...avaliacoes.filter(meus)] };
-  }, [aba, avaliacoes, estaLogado, usuario, perfil, ehAmigo, segue]);
+    const peso = (a) =>
+      (ehAmigo(a.autorId) ? 2000 : 0) + (segue(a.autorId) ? 1000 : 0) + (generos.includes(a.obraGenero) ? 500 : 0) + pontuacao(a);
+    const ordenarLote = (lote) => [
+      ...lote.filter((a) => !meus(a)).sort((a, b) => peso(b) - peso(a)),
+      ...lote.filter(meus),
+    ];
+    // A seção "De amigos" usa só a primeira página; nas seguintes, amigos vêm primeiro dentro da página
+    const [primeiro = [], ...resto] = semRepetir;
+    const amigos = primeiro.filter((a) => ehAmigo(a.autorId)).sort(maisRecente);
+    return {
+      deAmigos: amigos,
+      outras: [...ordenarLote(primeiro.filter((a) => !ehAmigo(a.autorId))), ...resto.flatMap(ordenarLote)],
+    };
+  }, [aba, lotes, estaLogado, usuario, perfil, ehAmigo, segue]);
 
   const todas = [...deAmigos, ...outras];
-  const limite = estaLogado ? quantidade : LIMITE_VISITANTE;
-  const visiveis = todas.slice(0, limite);
-  const temMais = estaLogado && quantidade < todas.length;
+  const visiveis = estaLogado ? todas : todas.slice(0, LIMITE_VISITANTE);
+  const temMais = estaLogado && temProxima;
 
-  // Rolagem infinita: carrega o próximo lote quando o fim da grade aparece na tela
+  // Rolagem infinita: busca a próxima página quando o fim da grade aparece na tela
   useEffect(() => {
-    if (!temMais || !sentinela.current) return undefined;
-    const observador = new IntersectionObserver(
-      ([entrada]) => entrada.isIntersecting && setQuantidade((q) => q + LOTE),
-      { rootMargin: '400px' },
-    );
+    if (!temMais || erroMais || !sentinela.current) return undefined;
+    const observador = new IntersectionObserver(([entrada]) => entrada.isIntersecting && carregarMais(), {
+      rootMargin: '400px',
+    });
     observador.observe(sentinela.current);
     return () => observador.disconnect();
-  }, [temMais, visiveis.length]);
+  }, [temMais, erroMais, visiveis.length, carregarMais]);
 
   const avaliar = () => exigirLogin(() => navegar('criar'), 'avaliar');
 
@@ -215,6 +268,15 @@ export function HomePage({ onAbrirCard, onIrParaAutor, navegar, versaoFeed }) {
           {grade(outrasVisiveis)}
 
           {temMais && <div ref={sentinela} className={styles.sentinela} aria-hidden="true" />}
+          {carregandoMais && <p className={styles.fim}>Carregando mais avaliações...</p>}
+          {erroMais && (
+            <div className={styles.fim}>
+              <p>{erroMais}</p>
+              <button type="button" className="btn btn-outline" onClick={carregarMais}>
+                Tentar de novo
+              </button>
+            </div>
+          )}
 
           {!estaLogado && (
             <div className={styles.bloqueio}>
@@ -233,7 +295,7 @@ export function HomePage({ onAbrirCard, onIrParaAutor, navegar, versaoFeed }) {
             </div>
           )}
 
-          {estaLogado && !temMais && todas.length > LOTE && (
+          {estaLogado && !temMais && lotes.length > 1 && (
             <p className={styles.fim}>Você viu todas as avaliações por enquanto.</p>
           )}
         </>

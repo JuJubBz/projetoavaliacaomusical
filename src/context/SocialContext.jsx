@@ -2,6 +2,7 @@ import { nomePublico } from '../utils/formatar';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { COMENTARIOS, SEGUINDO_DEMO, USUARIOS, buscarUsuarioExemplo } from '../data/exemplo';
 import * as dados from '../services/dados';
+import { temSessaoNaApi } from '../services/api';
 import { useAuth } from './AuthContext';
 import { useConexao } from '../hooks/useConexao';
 
@@ -22,6 +23,12 @@ const SocialContext = createContext(null);
 /** Separa dados de exemplo e da API, que podem ter o mesmo id. */
 export const chaveUsuario = (u) => (u ? `${u.origem || 'api'}:${u.id}` : null);
 export const chaveAvaliacao = (a) => `${a.exemplo ? 'ex' : 'api'}:${a.id}`;
+
+function exigirSessaoDoServidor(usaContaApi) {
+  if (!usaContaApi || !temSessaoNaApi()) {
+    throw new Error('Esta ação em conteúdo do servidor exige uma conta conectada ao RiffReview.');
+  }
+}
 
 function estadoInicial() {
   const comentarios = {};
@@ -318,6 +325,7 @@ export function SocialProvider({ children }) {
     async (avaliacao, grupo, valor) => {
       if (!eu) return;
       if (daApi(avaliacao)) {
+        exigirSessaoDoServidor(usaApi);
         const id = avaliacao.id;
         const anterior = meusVotos[id] || {};
         const novo = anterior[grupo] === valor ? null : valor;
@@ -349,7 +357,7 @@ export function SocialProvider({ children }) {
         return s;
       });
     },
-    [eu, meusVotos, placares, atualizar],
+    [eu, meusVotos, placares, atualizar, usaApi],
   );
 
   const contagens = useCallback(
@@ -408,6 +416,7 @@ export function SocialProvider({ children }) {
     async (avaliacao, texto, respondendoA = null) => {
       if (!usuario) return null;
       if (daApi(avaliacao)) {
+        exigirSessaoDoServidor(usaApi);
         const novo = await dados.comentar(avaliacao.id, texto, respondendoA);
         mudarComentariosApi(avaliacao.id, (lista) =>
           novo.respostaA
@@ -444,12 +453,13 @@ export function SocialProvider({ children }) {
       });
       return novo;
     },
-    [usuario, perfil, atualizar, mudarComentariosApi],
+    [usuario, perfil, atualizar, mudarComentariosApi, usaApi],
   );
 
   const editarComentario = useCallback(
     async (avaliacao, comentarioId, texto) => {
       if (daApi(avaliacao)) {
+        exigirSessaoDoServidor(usaApi);
         const salvo = await dados.editarComentario(comentarioId, texto);
         mudarComentariosApi(avaliacao.id, (lista) =>
           mudarComentario(lista, comentarioId, (c) => ({ ...c, texto: salvo.texto, editado: true })),
@@ -469,7 +479,7 @@ export function SocialProvider({ children }) {
         return s;
       });
     },
-    [atualizar, mudarComentariosApi],
+    [atualizar, mudarComentariosApi, usaApi],
   );
 
   const excluirComentario = useCallback(
@@ -477,6 +487,7 @@ export function SocialProvider({ children }) {
       const tirar = (lista) =>
         lista.filter((c) => c.id !== comentarioId).map((c) => ({ ...c, respostas: c.respostas.filter((r) => r.id !== comentarioId) }));
       if (daApi(avaliacao)) {
+        exigirSessaoDoServidor(usaApi);
         await dados.excluirComentario(comentarioId);
         mudarComentariosApi(avaliacao.id, tirar);
         return;
@@ -487,7 +498,7 @@ export function SocialProvider({ children }) {
         return s;
       });
     },
-    [atualizar, mudarComentariosApi],
+    [atualizar, mudarComentariosApi, usaApi],
   );
 
   /** comentario: o objeto do comentário (os da API sabem se eu curti; os de exemplo ficam no navegador). */
@@ -500,6 +511,7 @@ export function SocialProvider({ children }) {
     async (comentario) => {
       if (!eu) return;
       if (comentario.daApi) {
+        exigirSessaoDoServidor(usaApi);
         const curtir = !comentario.curtido;
         const marcar = (valor) =>
           mudarComentariosApi(comentario.avaliacaoId, (lista) =>
@@ -525,7 +537,7 @@ export function SocialProvider({ children }) {
         return s;
       });
     },
-    [eu, atualizar, mudarComentariosApi],
+    [eu, atualizar, mudarComentariosApi, usaApi],
   );
 
   const valor = {

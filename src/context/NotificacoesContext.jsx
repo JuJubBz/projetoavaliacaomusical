@@ -41,7 +41,8 @@ export function NotificacoesProvider({ children }) {
     Promise.all([
       dados.buscarRede(usuario.id).catch(() => null),
       dados.listarAvaliacoesDoAutor(usuario.id).catch(() => []),
-      dados.listarAvaliacoes({}).catch(() => []),
+      // Só as mais recentes: o aviso mostra no máximo 6 avaliações novas de amigos
+      dados.listarAvaliacoesPagina({ ordem: 'recentes' }, 0).then((r) => r.itens).catch(() => []),
     ]).then(([rede, minhasAvaliacoes, todas]) => {
       if (!ativo) return;
       const lista = [];

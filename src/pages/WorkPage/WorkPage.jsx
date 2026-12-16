@@ -32,14 +32,23 @@ export function WorkPage({
   const [erro, setErro] = useState('');
   const [copiado, setCopiado] = useState(false);
   const [tocandoUrl, setTocandoUrl] = useState('');
+  const [carregandoMais, setCarregandoMais] = useState(false);
+  const [erroAvaliacoes, setErroAvaliacoes] = useState('');
   const audioRef = useRef(null);
+  const geracaoDetalhe = useRef(0);
 
   useEffect(() => {
     if (!obraId) return;
+    const minhaGeracao = geracaoDetalhe.current + 1;
+    geracaoDetalhe.current = minhaGeracao;
     let ativo = true;
+    setDetalhe(null);
+    setErro('');
+    setErroAvaliacoes('');
+    setCarregandoMais(false);
 
     api
-      .buscarObraDetalhe(obraId, ordem)
+      .buscarObraDetalhe(obraId, ordem, 0, 20)
       .then((dados) => {
         if (ativo) setDetalhe(dados);
       })
@@ -93,6 +102,28 @@ export function WorkPage({
 
     setCopiado(true);
     setTimeout(() => setCopiado(false), 2500);
+  };
+
+  const carregarMaisAvaliacoes = async () => {
+    if (!detalhe?.temProximaAvaliacao || carregandoMais) return;
+    const minhaGeracao = geracaoDetalhe.current;
+    setCarregandoMais(true);
+    setErroAvaliacoes('');
+    const proxima = detalhe.paginaAvaliacoes + 1;
+    try {
+      const resultado = await api.listarAvaliacoesPorObraPagina(obraId, proxima, 20, ordem);
+      if (minhaGeracao !== geracaoDetalhe.current) return;
+      setDetalhe((atual) => atual && ({
+        ...atual,
+        avaliacoes: [...atual.avaliacoes, ...resultado.itens],
+        paginaAvaliacoes: proxima,
+        temProximaAvaliacao: resultado.temProxima,
+      }));
+    } catch (err) {
+      if (minhaGeracao === geracaoDetalhe.current) setErroAvaliacoes(err.message || 'Não foi possível carregar mais avaliações.');
+    } finally {
+      if (minhaGeracao === geracaoDetalhe.current) setCarregandoMais(false);
+    }
   };
 
   if (erro && !detalhe) return <p className="rr-status-error">{erro}</p>;
@@ -219,7 +250,7 @@ export function WorkPage({
 
       {/* Avaliações recebidas com ordenação (RF30) */}
       <div className="rr-work-reviews-header">
-        <h2>Avaliações recebidas ({avaliacoes.length})</h2>
+        <h2>Avaliações recebidas ({totalAvaliacoes})</h2>
         <select
           value={ordem}
           onChange={(e) => setOrdem(e.target.value)}
@@ -243,6 +274,14 @@ export function WorkPage({
             />
           ))}
         </MasonryGrid>
+      )}
+      {erroAvaliacoes && <p className="rr-status-error" role="status">{erroAvaliacoes}</p>}
+      {detalhe.temProximaAvaliacao && (
+        <div className="rr-explore-more">
+          <button type="button" className="btn btn-outline" onClick={carregarMaisAvaliacoes} disabled={carregandoMais}>
+            {carregandoMais ? 'Carregando...' : 'Carregar mais avaliações'}
+          </button>
+        </div>
       )}
     </section>
   );

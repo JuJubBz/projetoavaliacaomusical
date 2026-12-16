@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BotaoSeguirArtista } from '../../components/BotaoSeguir/BotaoSeguir';
 import { MasonryGrid } from '../../components/MasonryGrid/MasonryGrid';
 import { ReviewCard } from '../../components/ReviewCard/ReviewCard';
@@ -23,13 +23,22 @@ export function ArtistPage({
   const [detalhe, setDetalhe] = useState(null);
   const [aba, setAba] = useState('geral');
   const [erro, setErro] = useState('');
+  const [erroAvaliacoes, setErroAvaliacoes] = useState('');
+  const [carregandoMais, setCarregandoMais] = useState(false);
+  const geracaoDetalhe = useRef(0);
 
   useEffect(() => {
     if (!artistaId) return;
+    const minhaGeracao = geracaoDetalhe.current + 1;
+    geracaoDetalhe.current = minhaGeracao;
     let ativo = true;
+    setDetalhe(null);
+    setErro('');
+    setErroAvaliacoes('');
+    setCarregandoMais(false);
 
     api
-      .buscarArtistaDetalhe(artistaId)
+      .buscarArtistaDetalhe(artistaId, 0, 20)
       .then((dados) => {
         if (ativo) setDetalhe(dados);
       })
@@ -41,6 +50,29 @@ export function ArtistPage({
       ativo = false;
     };
   }, [artistaId, versaoFeed]);
+
+  const carregarMaisAvaliacoes = async () => {
+    if (!detalhe?.temProximaAvaliacao || carregandoMais) return;
+    const minhaGeracao = geracaoDetalhe.current;
+    setCarregandoMais(true);
+    setErroAvaliacoes('');
+    const proxima = detalhe.paginaAvaliacoes + 1;
+    try {
+      const novosDados = await api.buscarArtistaDetalhe(artistaId, proxima, 20);
+      if (minhaGeracao !== geracaoDetalhe.current) return;
+      setDetalhe((atual) => atual && ({
+        ...atual,
+        avaliacoes: [...atual.avaliacoes, ...novosDados.avaliacoes],
+        paginaAvaliacoes: novosDados.paginaAvaliacoes,
+        totalPaginasAvaliacoes: novosDados.totalPaginasAvaliacoes,
+        temProximaAvaliacao: novosDados.temProximaAvaliacao,
+      }));
+    } catch (err) {
+      if (minhaGeracao === geracaoDetalhe.current) setErroAvaliacoes(err.message || 'Não foi possível carregar mais avaliações.');
+    } finally {
+      if (minhaGeracao === geracaoDetalhe.current) setCarregandoMais(false);
+    }
+  };
 
   if (erro && !detalhe) return <p className="rr-status-error">{erro}</p>;
   if (!detalhe) return <p>Carregando perfil do artista...</p>;
@@ -150,6 +182,14 @@ export function ArtistPage({
                 />
               ))}
             </MasonryGrid>
+          )}
+          {erroAvaliacoes && <p className="rr-status-error" role="status">{erroAvaliacoes}</p>}
+          {detalhe.temProximaAvaliacao && (
+            <div className="rr-explore-more">
+              <button type="button" className="btn btn-outline" onClick={carregarMaisAvaliacoes} disabled={carregandoMais}>
+                {carregandoMais ? 'Carregando...' : 'Carregar mais avaliações'}
+              </button>
+            </div>
           )}
         </div>
       )}

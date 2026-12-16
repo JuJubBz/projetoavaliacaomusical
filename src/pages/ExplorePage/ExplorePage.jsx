@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MasonryGrid } from '../../components/MasonryGrid/MasonryGrid';
 import { ReviewCard } from '../../components/ReviewCard/ReviewCard';
-import { api } from '../../services/api';
 import * as dados from '../../services/dados';
 import './ExplorePage.css';
 
@@ -16,33 +15,37 @@ export function ExplorePage({ onAbrirCard, onCurtirCard, versaoFeed }) {
   const [ordem, setOrdem] = useState('recentes');
   const [avaliacoes, setAvaliacoes] = useState([]);
   const [carregando, setCarregando] = useState(true);
+  const [carregandoMais, setCarregandoMais] = useState(false);
+  const [temProxima, setTemProxima] = useState(false);
+  const [pagina, setPagina] = useState(0);
+  const [erro, setErro] = useState('');
+  const geracao = useRef(0);
 
   useEffect(() => {
+    const minhaGeracao = geracao.current + 1;
+    geracao.current = minhaGeracao;
     let ativo = true;
     setCarregando(true);
+    setCarregandoMais(false);
+    setAvaliacoes([]);
+    setPagina(0);
+    setTemProxima(false);
+    setErro('');
+    const filtros = {
+      tipo: tipo || undefined,
+      genero: genero || undefined,
+      notaMin: notaMin || undefined,
+      ordem,
+    };
 
-    api
-      .listarAvaliacoes({
-        tipo: tipo || undefined,
-        genero: genero || undefined,
-        notaMin: notaMin || undefined,
-        ordem,
-      })
-      .then((lista) => {
-        if (ativo) setAvaliacoes(lista.map(dados.normalizarAvaliacao));
-      })
-      .catch(async (erro) => {
+    dados.listarAvaliacoesPagina(filtros, 0)
+      .then((resultado) => {
         if (!ativo) return;
-        // Servidor desligado: filtra os dados de exemplo aqui mesmo
-        if (!dados.ehErroDeConexao(erro)) {
-          setAvaliacoes([]);
-          return;
-        }
-        const lista = (await dados.listarAvaliacoes())
-          .filter((a) => !tipo || a.obraTipo === tipo)
-          .filter((a) => !genero || (a.obraGenero || '').toLowerCase().includes(genero.toLowerCase()))
-          .filter((a) => !notaMin || a.nota >= Number(notaMin));
-        if (ativo) setAvaliacoes(lista);
+        setAvaliacoes(resultado.itens);
+        setTemProxima(resultado.temProxima);
+      })
+      .catch((err) => {
+        if (ativo) setErro(err.message || 'Não foi possível carregar as avaliações.');
       })
       .finally(() => {
         if (ativo) setCarregando(false);
@@ -52,6 +55,30 @@ export function ExplorePage({ onAbrirCard, onCurtirCard, versaoFeed }) {
       ativo = false;
     };
   }, [tipo, genero, notaMin, ordem, versaoFeed]);
+
+  const carregarMais = async () => {
+    if (carregandoMais || !temProxima) return;
+    const minhaGeracao = geracao.current;
+    const proximaPagina = pagina + 1;
+    setCarregandoMais(true);
+    setErro('');
+    try {
+      const resultado = await dados.listarAvaliacoesPagina({
+        tipo: tipo || undefined,
+        genero: genero || undefined,
+        notaMin: notaMin || undefined,
+        ordem,
+      }, proximaPagina);
+      if (minhaGeracao !== geracao.current) return;
+      setAvaliacoes((atuais) => [...atuais, ...resultado.itens]);
+      setPagina(proximaPagina);
+      setTemProxima(resultado.temProxima);
+    } catch (err) {
+      if (minhaGeracao === geracao.current) setErro(err.message || 'Não foi possível carregar mais avaliações.');
+    } finally {
+      if (minhaGeracao === geracao.current) setCarregandoMais(false);
+    }
+  };
 
   return (
     <section className="rr-explore">
@@ -104,6 +131,14 @@ export function ExplorePage({ onAbrirCard, onCurtirCard, versaoFeed }) {
             />
           ))}
         </MasonryGrid>
+      )}
+      {erro && <p className="rr-status-error" role="status">{erro}</p>}
+      {!carregando && temProxima && (
+        <div className="rr-explore-more">
+          <button type="button" className="btn btn-outline" onClick={carregarMais} disabled={carregandoMais}>
+            {carregandoMais ? 'Carregando...' : 'Carregar mais avaliações'}
+          </button>
+        </div>
       )}
     </section>
   );

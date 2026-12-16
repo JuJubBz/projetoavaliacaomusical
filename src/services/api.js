@@ -36,16 +36,16 @@ export function definirToken(token) {
 export const ORIGEM_API = API_BASE_URL.replace(/\/api\/?$/, '');
 
 /**
- * O servidor está de pé? Qualquer resposta HTTP conta (até um erro); só falha de rede ou
- * demora de mais de 5 s contam como fora do ar. Não passa pelo request() de propósito,
+ * API e banco estão prontos? Só uma resposta de sucesso conta; falha de rede, erro HTTP ou
+ * demora de mais de 5 s mantêm o modo de exemplo. Não passa pelo request() de propósito,
  * para não mexer no token nem disparar "sessão expirada".
  */
 export async function servidorResponde() {
   const controle = new AbortController();
   const limite = setTimeout(() => controle.abort(), 5000);
   try {
-    await fetch(`${API_BASE_URL}/status`, { cache: 'no-store', signal: controle.signal });
-    return true;
+    const response = await fetch(`${API_BASE_URL}/status`, { cache: 'no-store', signal: controle.signal });
+    return response.ok;
   } catch {
     return false;
   } finally {
@@ -53,7 +53,7 @@ export async function servidorResponde() {
   }
 }
 
-async function request(endpoint, options = {}) {
+async function request(endpoint, options = {}, incluirCabecalhos = false) {
   const token = lerToken();
   let response;
   try {
@@ -92,23 +92,66 @@ async function request(endpoint, options = {}) {
     throw error;
   }
 
-  return data;
+  if (!incluirCabecalhos) return data;
+  return { data, headers: Object.fromEntries(response.headers.entries()) };
 }
 
 export const api = {
   // === Avaliações (Cards) ===
-  listarAvaliacoes: (filtros = {}) => {
+  listarAvaliacoes: (filtros = {}, page = 0, size = 20) => {
     const params = new URLSearchParams();
     if (filtros.tipo) params.set('tipo', filtros.tipo);
     if (filtros.genero) params.set('genero', filtros.genero);
     if (filtros.notaMin) params.set('notaMin', filtros.notaMin);
     if (filtros.ordem) params.set('ordem', filtros.ordem);
+    params.set('page', page);
+    params.set('size', size);
     const query = params.toString() ? `?${params.toString()}` : '';
     return request(`/avaliacoes${query}`);
   },
+  listarAvaliacoesPagina: async (filtros = {}, page = 0, size = 20) => {
+    const params = new URLSearchParams();
+    if (filtros.tipo) params.set('tipo', filtros.tipo);
+    if (filtros.genero) params.set('genero', filtros.genero);
+    if (filtros.notaMin) params.set('notaMin', filtros.notaMin);
+    if (filtros.ordem) params.set('ordem', filtros.ordem);
+    params.set('page', page);
+    params.set('size', size);
+    const resposta = await request(`/avaliacoes?${params.toString()}`, {}, true);
+    return {
+      itens: resposta.data || [],
+      temProxima: resposta.headers['x-has-next'] === 'true',
+      total: Number(resposta.headers['x-total-elements'] || 0),
+    };
+  },
   buscarAvaliacaoPorId: (id) => request(`/avaliacoes/${id}`),
-  listarAvaliacoesPorAutor: (autorId) => request(`/avaliacoes/autor/${autorId}`),
-  listarAvaliacoesPorObra: (obraId) => request(`/avaliacoes/obra/${obraId}`),
+  listarAvaliacoesPorAutor: (autorId, page = 0, size = 20) => request(`/avaliacoes/autor/${autorId}?page=${page}&size=${size}`),
+  listarAvaliacoesPorAutorPagina: async (autorId, page = 0, size = 20) => {
+    const resposta = await request(`/avaliacoes/autor/${autorId}?page=${page}&size=${size}`, {}, true);
+    return {
+      itens: resposta.data || [],
+      temProxima: resposta.headers['x-has-next'] === 'true',
+      total: Number(resposta.headers['x-total-elements'] || 0),
+    };
+  },
+  listarAvaliacoesPorObra: (obraId, page = 0, size = 20, ordem = 'recentes') =>
+    request(`/avaliacoes/obra/${obraId}?page=${page}&size=${size}&ordem=${encodeURIComponent(ordem)}`),
+  listarAvaliacoesPorObraPagina: async (obraId, page = 0, size = 20, ordem = 'recentes') => {
+    const resposta = await request(`/avaliacoes/obra/${obraId}?page=${page}&size=${size}&ordem=${encodeURIComponent(ordem)}`, {}, true);
+    return {
+      itens: resposta.data || [],
+      temProxima: resposta.headers['x-has-next'] === 'true',
+      total: Number(resposta.headers['x-total-elements'] || 0),
+    };
+  },
+  listarAvaliacoesPorArtistaPagina: async (artistaId, page = 0, size = 20) => {
+    const resposta = await request(`/avaliacoes/artista/${artistaId}?page=${page}&size=${size}`, {}, true);
+    return {
+      itens: resposta.data || [],
+      temProxima: resposta.headers['x-has-next'] === 'true',
+      total: Number(resposta.headers['x-total-elements'] || 0),
+    };
+  },
   criarAvaliacao: (payload) =>
     request('/avaliacoes', { method: 'POST', body: JSON.stringify(payload) }),
   // O autor sai do token: não vai mais na URL nem no corpo
@@ -121,14 +164,14 @@ export const api = {
   // === Obras (Músicas / Álbuns) ===
   listarObras: () => request('/obras'),
   buscarObraPorId: (id) => request(`/obras/${id}`),
-  buscarObraDetalhe: (id, ordem = 'recentes') =>
-    request(`/obras/${id}/detalhe?ordem=${encodeURIComponent(ordem)}`),
+  buscarObraDetalhe: (id, ordem = 'recentes', page = 0, size = 20) =>
+    request(`/obras/${id}/detalhe?ordem=${encodeURIComponent(ordem)}&page=${page}&size=${size}`),
   cadastrarObraManual: (payload) =>
     request('/obras/manual', { method: 'POST', body: JSON.stringify(payload) }),
 
   // === Artistas (Perfil do Artista) ===
   listarArtistas: () => request('/artistas'),
-  buscarArtistaDetalhe: (id) => request(`/artistas/${id}`),
+  buscarArtistaDetalhe: (id, page = 0, size = 20) => request(`/artistas/${id}?page=${page}&size=${size}`),
 
   // === Busca Global ===
   buscar: (termo) => request(`/busca?q=${encodeURIComponent(termo || '')}`),
