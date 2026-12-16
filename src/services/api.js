@@ -3,7 +3,8 @@
  * Todas as requisições passam pela função request() para padronizar headers e erros (ApiError).
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:8080/api');
 const CHAVE_TOKEN = 'riffreview_token';
 
 /** Evento disparado quando a API recusa o token (expirou ou é inválido). O AuthContext escuta. */
