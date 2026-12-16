@@ -197,7 +197,10 @@ export function CardModal({
         <div key={avaliacao.id} className={styles.principal}>
           <div className={styles.colunaCapa}>
             <Capa url={avaliacao.obraCapaUrl} cor={avaliacao.obraCor} alt={`Capa de ${avaliacao.obraTitulo}`} className={styles.capa} />
-            <Player url={avaliacao.obraTrechoAudioUrl} faixa={avaliacao.obraFaixa || avaliacao.obraTitulo} artista={avaliacao.artistaNome} />
+            {/* O trecho de 30 s só faz sentido para música; álbum e artista mostram só a capa */}
+            {avaliacao.obraTipo === 'MUSICA' && (
+              <Player url={avaliacao.obraTrechoAudioUrl} faixa={avaliacao.obraFaixa || avaliacao.obraTitulo} artista={avaliacao.artistaNome} />
+            )}
           </div>
 
           <div className={styles.colunaTexto}>
