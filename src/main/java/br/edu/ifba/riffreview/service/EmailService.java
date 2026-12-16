@@ -6,15 +6,21 @@ import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Envia os códigos por e-mail pelo SMTP configurado (Gmail: reviewriff@gmail.com).
@@ -30,19 +36,36 @@ public class EmailService {
     private final CodigoVerificacaoIService codigoService;
     private final String remetente;
     private final String nomeRemetente;
+    private final String brevoApiKey;
+    private final RestClient brevoClient;
 
     public EmailService(JavaMailSender mailSender,
                         CodigoVerificacaoIService codigoService,
+                        String remetente,
+                        String nomeRemetente) {
+        this(mailSender, codigoService, remetente, nomeRemetente, "");
+    }
+
+    @Autowired
+    public EmailService(JavaMailSender mailSender,
+                        CodigoVerificacaoIService codigoService,
                         @Value("${riffreview.email.remetente:reviewriff@gmail.com}") String remetente,
-                        @Value("${riffreview.email.nome-remetente:RiffReview}") String nomeRemetente) {
+                        @Value("${riffreview.email.nome-remetente:RiffReview}") String nomeRemetente,
+                        @Value("${riffreview.email.brevo-api-key:}") String brevoApiKey) {
         this.mailSender = mailSender;
         this.codigoService = codigoService;
         this.remetente = remetente;
         this.nomeRemetente = nomeRemetente;
+        this.brevoApiKey = brevoApiKey == null ? "" : brevoApiKey.trim();
+        this.brevoClient = RestClient.create("https://api.brevo.com");
     }
 
-    /** Envia e espera o SMTP responder. Se falhar, lança EnvioEmailException. */
+    /** Envia via Brevo (HTTPS, se BREVO_API_KEY estiver configurada) ou via SMTP local. */
     public void enviarCodigo(String destinatario, FinalidadeCodigo finalidade, String codigo) {
+        if (!brevoApiKey.isEmpty()) {
+            enviarViaBrevo(destinatario, finalidade, codigo);
+            return;
+        }
         try {
             MimeMessage mensagem = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(mensagem, true, StandardCharsets.UTF_8.name());
@@ -54,6 +77,28 @@ public class EmailService {
         } catch (MailException | MessagingException | UnsupportedEncodingException ex) {
             // Só o tipo do erro: o endereço e o código ficam fora do log
             log.warn("Falha ao enviar e-mail de {}: {}", finalidade, ex.getClass().getSimpleName());
+            throw new EnvioEmailException("Não conseguimos enviar o e-mail agora. Tente de novo em alguns minutos.", ex);
+        }
+    }
+
+    private void enviarViaBrevo(String destinatario, FinalidadeCodigo finalidade, String codigo) {
+        try {
+            Map<String, Object> corpo = Map.of(
+                    "sender", Map.of("name", nomeRemetente, "email", remetente),
+                    "to", List.of(Map.of("email", destinatario)),
+                    "subject", assunto(finalidade, codigo),
+                    "htmlContent", html(finalidade, codigo),
+                    "textContent", textoSimples(finalidade, codigo));
+
+            brevoClient.post()
+                    .uri("/v3/smtp/email")
+                    .header("api-key", brevoApiKey)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(corpo)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException ex) {
+            log.warn("Falha ao enviar e-mail via Brevo ({}): {}", finalidade, ex.getClass().getSimpleName());
             throw new EnvioEmailException("Não conseguimos enviar o e-mail agora. Tente de novo em alguns minutos.", ex);
         }
     }
