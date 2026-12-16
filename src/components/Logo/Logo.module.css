@@ -14,11 +14,22 @@
 }
 
 .marca {
+  position: relative;
   width: 34px;
   height: 34px;
   border-radius: 9px;
   background: var(--verde-600);
   flex-shrink: 0;
+}
+
+/* Nota musical branca dentro do quadrado (mesmo desenho do favicon) */
+.marca::after {
+  content: '';
+  position: absolute;
+  inset: 14% 23%;
+  background: #fff;
+  -webkit-mask: url('./nota.png') center / contain no-repeat;
+  mask: url('./nota.png') center / contain no-repeat;
 }
 
 .claro {
