@@ -365,6 +365,38 @@
   background: var(--verde-600);
 }
 
+/* Volume: ícone (silenciar) e barra de 0 a 100% */
+.volume {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.volumeBotao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--neutro-texto-2);
+}
+
+.volumeBotao:hover {
+  color: var(--neutro-preto);
+}
+
+.volumeBarra {
+  width: 72px;
+  margin: 0;
+  accent-color: var(--verde-600);
+  cursor: pointer;
+}
+
 /* ---------- comentários ---------- */
 
 .comentarios {

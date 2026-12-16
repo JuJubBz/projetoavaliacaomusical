@@ -1,10 +1,32 @@
-import { Pause, Play } from 'lucide-react';
+import { Pause, Play, Volume1, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../services/api';
 import styles from './CardModal.module.css';
 
 const formatar = (s) => `0:${String(Math.floor(s || 0)).padStart(2, '0')}`;
 const normalizar = (t = '') => t.trim().toLowerCase();
+
+/** Volume do trecho (0 a 1). Começa em 60% e fica guardado no navegador para as próximas vezes. */
+const CHAVE_VOLUME = 'riffreview_volume';
+const VOLUME_PADRAO = 0.6;
+
+function lerVolume() {
+  try {
+    const salvo = localStorage.getItem(CHAVE_VOLUME);
+    const valor = salvo === null ? NaN : Number(salvo);
+    return Number.isFinite(valor) && valor >= 0 && valor <= 1 ? valor : VOLUME_PADRAO;
+  } catch {
+    return VOLUME_PADRAO;
+  }
+}
+
+function guardarVolume(valor) {
+  try {
+    localStorage.setItem(CHAVE_VOLUME, String(valor));
+  } catch {
+    // Sem armazenamento (aba anônima bloqueada etc.): o volume vale só nesta janela
+  }
+}
 
 /**
  * Busca no Deezer um link novo de prévia para a faixa.
@@ -22,6 +44,7 @@ async function buscarPreviaNova(faixa, artista) {
  * Player do trecho de 30 s (prévia do Deezer).
  * Se o link salvo falhar (ou não existir), busca um link novo uma vez antes de
  * mostrar o estado "Trecho indisponível".
+ * O volume é do próprio elemento <audio> (0 a 100%): não muda o arquivo nem a API.
  */
 export function Player({ url, faixa, artista }) {
   const audio = useRef(null);
@@ -34,6 +57,22 @@ export function Player({ url, faixa, artista }) {
   const [tempo, setTempo] = useState(0);
   const [duracao, setDuracao] = useState(30);
   const [falhou, setFalhou] = useState(false);
+  const [volume, setVolume] = useState(lerVolume);
+  // Volume para onde o ícone devolve o som depois de silenciar
+  const volumeAntesDeSilenciar = useRef(volume > 0 ? volume : VOLUME_PADRAO);
+
+  // Aplica o volume no áudio, inclusive quando o link do trecho é trocado por um novo
+  useEffect(() => {
+    if (audio.current) audio.current.volume = volume;
+  }, [volume, fonte]);
+
+  const mudarVolume = (valor) => {
+    setVolume(valor);
+    guardarVolume(valor);
+    if (valor > 0) volumeAntesDeSilenciar.current = valor;
+  };
+
+  const alternarSom = () => mudarVolume(volume > 0 ? 0 : volumeAntesDeSilenciar.current);
 
   // Troca de card: para o áudio e zera o estado
   useEffect(() => {
@@ -151,6 +190,29 @@ export function Player({ url, faixa, artista }) {
         <span>
           {formatar(tempo)} / {formatar(duracao)}
         </span>
+      </div>
+      <div className={styles.volume}>
+        <button
+          type="button"
+          className={styles.volumeBotao}
+          onClick={alternarSom}
+          aria-label={volume === 0 ? 'Ativar o som' : 'Silenciar'}
+          title={volume === 0 ? 'Ativar o som' : 'Silenciar'}
+        >
+          {volume === 0 ? <VolumeX size={18} /> : volume < 0.5 ? <Volume1 size={18} /> : <Volume2 size={18} />}
+        </button>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          value={Math.round(volume * 100)}
+          onChange={(e) => mudarVolume(Number(e.target.value) / 100)}
+          className={styles.volumeBarra}
+          aria-label="Volume"
+          aria-valuetext={`${Math.round(volume * 100)}%`}
+          title={`Volume: ${Math.round(volume * 100)}%`}
+        />
       </div>
     </div>
   );
