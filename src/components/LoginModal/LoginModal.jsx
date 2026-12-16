@@ -13,7 +13,7 @@ import { usePresenca } from '../../hooks/usePresenca';
  * O título muda conforme a ação: "Entre para seguir Pitty", "Entre para avaliar"...
  * Depois de entrar, a ação pendente é concluída pelo AuthContext.
  */
-export function LoginModal({ onCriarConta }) {
+export function LoginModal({ onCriarConta, onEsqueciSenha }) {
   const { modalLoginAberto, fecharLogin, entrar, motivoLogin } = useAuth();
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
@@ -87,6 +87,18 @@ export function LoginModal({ onCriarConta }) {
             />
           </div>
           <CampoSenha id="modal-senha" valor={senha} onChange={setSenha} />
+          {onEsqueciSenha && (
+            <button
+              type="button"
+              className={`${auth.linkVerde} ${styles.esqueci}`}
+              onClick={() => {
+                fecharLogin();
+                onEsqueciSenha();
+              }}
+            >
+              Esqueceu sua senha?
+            </button>
+          )}
           <button type="submit" className={`btn btn-primary ${auth.botaoLargo}`} disabled={enviando}>
             {enviando ? 'Entrando...' : 'Entrar'}
           </button>

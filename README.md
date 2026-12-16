@@ -78,13 +78,14 @@ Ler e pesquisar é livre. Tudo que grava algo no banco pede login.
   - `GET /api/obras` e `GET /api/obras/{id}`
   - `GET /api/busca?q=...`
   - `GET/POST/PUT/DELETE /api/usuarios` e `POST /api/usuarios/login`
+  - `POST /api/auth/cadastro/codigo`, `POST /api/auth/senha/codigo`, `POST /api/auth/senha/verificar` e `POST /api/auth/senha/redefinir` (códigos por e-mail)
 
 
 ### Front-end (`src/`)
 - **Estilos e Tokens (`src/styles/`):** `tokens.css` e `global.css` seguindo a paleta (`#15803D`, `#FFFFFF`, `#111111`), com suporte a tema claro/escuro (`TemaContext`).
 - **Serviços e Contextos:** `src/services/api.js`, `src/services/dados.js`, `AuthContext.jsx` (controle de visitante vs logado com continuação da ação após login) e `SocialContext.jsx` (seguidores, amigos, votos e comentários).
 - **Componentes (`src/components/`):** `Header` (com sugestões ao digitar), `BottomNav`, `MasonryGrid`, `ReviewCard`, `CardModal` (Card aberto com player Deezer e comentários), `BotaoSeguir` e `LoginModal`.
-- **Páginas (`src/pages/`):** `HomePage`, `ExplorePage`, `SearchPage` (com abas e busca inline no celular), `ProfilePage` (com contagens de seguidores, seguindo, amigos e amigos em comum), `ArtistPage` (com botão seguir artista), `WorkPage`, `CreateReviewPage`, `ConfiguracoesPage`, `TermosPage` (Termos de Uso e Política de Privacidade - LGPD) e telas de `Auth` (`CadastroPage`, `LoginPage`, `OnboardingPage`).
+- **Páginas (`src/pages/`):** `HomePage`, `ExplorePage`, `SearchPage` (com abas e busca inline no celular), `ProfilePage` (com contagens de seguidores, seguindo, amigos e amigos em comum), `ArtistPage` (com botão seguir artista), `WorkPage`, `CreateReviewPage`, `ConfiguracoesPage`, `TermosPage` (Termos de Uso e Política de Privacidade - LGPD) e telas de `Auth` (`CadastroPage` com confirmação do e-mail, `LoginPage`, `RecuperarSenhaPage`, `OnboardingPage`).
 
 ## Como executar
 
@@ -100,5 +101,18 @@ Dê um duplo clique no arquivo **`iniciar-riffreview.bat`** na raiz do projeto. 
 O back-end lê `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` e `JWT_SECRET` do ambiente ou do arquivo `.env` na raiz. Um modelo sem credenciais está em `.env.example`. A configuração padrão conecta ao PostgreSQL local em `localhost:5432/riffreview`.
 
 No perfil local, se `JWT_SECRET` estiver vazio, o back-end gera uma chave temporária e os tokens deixam de valer quando o servidor reinicia. Em produção, ative `SPRING_PROFILES_ACTIVE=prod` e configure `JWT_SECRET` com pelo menos 32 bytes; a API não inicia sem essa chave.
+
+### Envio de e-mails (confirmação do cadastro e recuperação de senha)
+
+Os códigos de 4 dígitos saem de `reviewriff@gmail.com` pelo SMTP do Gmail. A senha não fica no código: configure no `.env` (ou nas variáveis do servidor):
+
+```
+MAIL_USERNAME=reviewriff@gmail.com
+MAIL_PASSWORD=<senha de app do Google, 16 letras sem espaços>
+```
+
+Para gerar a senha de app: entre na conta `reviewriff@gmail.com`, ative a **Verificação em duas etapas** em https://myaccount.google.com/security e depois crie uma senha em https://myaccount.google.com/apppasswords (nome sugerido: "RiffReview"). Sem `MAIL_PASSWORD`, o cadastro pela API não consegue enviar o código e responde 502.
+
+Regras dos códigos: 4 dígitos gerados com `SecureRandom`, válidos por 10 minutos, uso único, 5 tentativas erradas por código, um novo pedido a cada 60 segundos e no máximo 5 por hora por e-mail. No banco (tabela `codigos_verificacao`) fica só o HMAC-SHA256 do código, com a chave `CODIGO_SECRET` (ou `JWT_SECRET`, se ela faltar). O código de cadastro não vale para recuperar senha, e vice-versa. Na recuperação, a API responde igual para e-mails com e sem conta.
 
 As listagens de avaliações retornam até 20 itens por chamada por padrão. Use os parâmetros `page` (a partir de 0) e `size` (1 a 100) para avançar. As respostas incluem os cabeçalhos `X-Has-Next`, `X-Total-Elements`, `X-Total-Pages`, `X-Page` e `X-Size`.

@@ -57,6 +57,18 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "Escolha uma imagem.", req, List.of());
     }
 
+    /** Muitos pedidos de código ou muitas tentativas erradas. */
+    @ExceptionHandler(MuitasTentativasException.class)
+    public ResponseEntity<ApiError> handleMuitasTentativas(MuitasTentativasException ex, HttpServletRequest req) {
+        return build(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), req, List.of());
+    }
+
+    /** O SMTP não aceitou o e-mail. 502, e não 503, para o front não entrar no modo de exemplo. */
+    @ExceptionHandler(EnvioEmailException.class)
+    public ResponseEntity<ApiError> handleEnvioEmail(EnvioEmailException ex, HttpServletRequest req) {
+        return build(HttpStatus.BAD_GATEWAY, ex.getMessage(), req, List.of());
+    }
+
     @ExceptionHandler(RegraNegocioException.class)
     public ResponseEntity<ApiError> handleRegraNegocio(RegraNegocioException ex, HttpServletRequest req) {
         return build(HttpStatus.BAD_REQUEST, ex.getMessage(), req, List.of());

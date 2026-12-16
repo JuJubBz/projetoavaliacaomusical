@@ -116,3 +116,9 @@
     transform: scale(0.96);
   }
 }
+
+.esqueci {
+  align-self: flex-end;
+  margin-top: -6px;
+  font-size: 14px;
+}

@@ -379,3 +379,105 @@
 .artistaSelecionado .artistaCapa {
   outline-offset: 4px;
 }
+
+/* ---------- código por e-mail (cadastro e recuperação de senha) ---------- */
+
+.sucesso {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--verde-100);
+  color: var(--verde-texto);
+  font-size: 14px;
+}
+
+.emailDestaque {
+  display: inline-block;
+  color: var(--color-text);
+  /* O endereço inteiro pula de linha; só quebra no meio se não couber sozinho */
+  overflow-wrap: anywhere;
+}
+
+.codigo {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: none;
+}
+
+.digito {
+  width: 60px;
+  height: 68px;
+  padding: 0;
+  border: 1px solid var(--neutro-borda);
+  border-radius: 14px;
+  background: var(--neutro-branco);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 28px;
+  font-weight: 700;
+  text-align: center;
+  caret-color: var(--verde-600);
+  transition: border-color var(--dur-rapida, 140ms) ease, box-shadow var(--dur-rapida, 140ms) ease;
+}
+
+.digito:focus {
+  outline: none;
+  border-color: var(--verde-600);
+  box-shadow: 0 0 0 3px var(--verde-100);
+}
+
+.digitoErro {
+  border-color: var(--erro);
+}
+
+.codigo:disabled .digito {
+  opacity: 0.6;
+}
+
+.somenteLeitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.rodapeCurto {
+  margin-top: 8px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.pronto {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.prontoIcone {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--verde-100);
+  color: var(--verde-600);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 380px) {
+  .codigo {
+    gap: 8px;
+  }
+
+  .digito {
+    width: 52px;
+    height: 60px;
+    font-size: 24px;
+  }
+}

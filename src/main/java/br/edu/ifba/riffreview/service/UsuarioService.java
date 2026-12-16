@@ -6,6 +6,9 @@ import br.edu.ifba.riffreview.dto.UsuarioRequestDTO;
 import br.edu.ifba.riffreview.dto.UsuarioResponseDTO;
 import br.edu.ifba.riffreview.dto.UsuarioUpdateRequestDTO;
 import br.edu.ifba.riffreview.entity.Usuario;
+import br.edu.ifba.riffreview.entity.FinalidadeCodigo;
+import br.edu.ifba.riffreview.exception.CodigoVerificacaoException;
+import br.edu.ifba.riffreview.exception.MuitasTentativasException;
 import br.edu.ifba.riffreview.exception.RecursoNaoEncontradoException;
 import br.edu.ifba.riffreview.exception.AcessoNegadoException;
 import br.edu.ifba.riffreview.exception.ConflitoException;
@@ -40,6 +43,7 @@ public class UsuarioService implements UsuarioIService {
     private final UsuarioMapper usuarioMapper;
     private final PasswordEncoder passwordEncoder;
     private final ImagemIService imagemService;
+    private final CodigoVerificacaoIService codigoVerificacaoService;
 
     @Override
     @Transactional(readOnly = true)
@@ -64,8 +68,12 @@ public class UsuarioService implements UsuarioIService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado: " + id));
     }
 
+    /**
+     * Cria a conta só com o código que chegou no e-mail: prova que a pessoa tem acesso a ele.
+     * Tentativa errada do código precisa ficar gravada mesmo com a exceção (noRollbackFor).
+     */
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = {CodigoVerificacaoException.class, MuitasTentativasException.class})
     public UsuarioResponseDTO cadastrar(UsuarioRequestDTO dto) {
         if (!Boolean.TRUE.equals(dto.aceitarTermos())) {
             throw new RegraNegocioException(
@@ -78,6 +86,8 @@ public class UsuarioService implements UsuarioIService {
         }
 
         validarPoliticaSenha(dto.senha());
+        // Por último: só gasta o código quando o resto do cadastro está certo
+        codigoVerificacaoService.confirmar(emailNormalizado, FinalidadeCodigo.CADASTRO, dto.codigoVerificacao());
 
         Usuario novo = new Usuario();
         novo.setNome(dto.nome().trim());

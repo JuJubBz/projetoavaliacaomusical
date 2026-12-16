@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { AuthLayout } from '../../components/AuthLayout/AuthLayout';
 import { useAuth } from '../../context/AuthContext';
 import { sugerirUsername, useSocial } from '../../context/SocialContext';
+import * as dados from '../../services/dados';
 import { CampoSenha } from './CampoSenha';
+import { VerificacaoCodigo } from './VerificacaoCodigo';
 import styles from './Auth.module.css';
 
 const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -12,11 +14,17 @@ function validar({ nome, email, senha, aceitou }) {
   if (nome.trim().length < 2) erros.nome = 'Digite seu nome.';
   if (!EMAIL_VALIDO.test(email.trim())) erros.email = 'Digite um e-mail válido.';
   if (senha.length < 8) erros.senha = 'A senha precisa ter pelo menos 8 caracteres.';
+  // Mesma regra do servidor (RNF08): avisa antes de mandar o código
+  else if (!/[a-zA-Z\u00C0-\u00FF]/.test(senha) || !/\d/.test(senha)) erros.senha = 'Use pelo menos uma letra e um número.';
   if (!aceitou) erros.aceitou = 'Aceite os termos para continuar.';
   return erros;
 }
 
-/** A1 · Criar conta. Depois do cadastro, a pessoa segue para o onboarding (A2). */
+/**
+ * A1 · Criar conta. Primeiro os dados; depois o código de 4 números que chega no e-mail.
+ * A conta só é criada com o código certo, e então a pessoa segue para o onboarding (A2).
+ * Sem servidor não dá para mandar e-mail: a conta é criada só neste navegador, como antes.
+ */
 export function CadastroPage({ navegar }) {
   const { cadastrar } = useAuth();
   const { salvarPerfil } = useSocial();
@@ -25,6 +33,8 @@ export function CadastroPage({ navegar }) {
   const [tentou, setTentou] = useState(false);
   const [erroGeral, setErroGeral] = useState('');
   const [enviando, setEnviando] = useState(false);
+  // null = preenchendo os dados; { reenvioEmSegundos, aviso, erro } = esperando o código
+  const [verificacao, setVerificacao] = useState(null);
 
   const mudar = (campo, valor) => {
     const novo = { ...form, [campo]: valor };
@@ -43,26 +53,73 @@ export function CadastroPage({ navegar }) {
     setEnviando(true);
     setErroGeral('');
     try {
-      const novo = await cadastrar({
-        nome: form.nome.trim(),
-        email: form.email.trim(),
-        senha: form.senha,
-        aceitarTermos: true,
-      });
-      salvarPerfil({ username: sugerirUsername(form.nome), onboardingConcluido: false }, novo);
-      navegar('onboarding');
+      const envio = await dados.enviarCodigoCadastro(form.email);
+      if (envio?.semServidor) {
+        await concluir();
+        return;
+      }
+      setVerificacao({ reenvioEmSegundos: envio.reenvioEmSegundos ?? 60, aviso: envio.mensagem });
     } catch (err) {
       if (err.status === 409) setErros({ email: 'Este e-mail já tem conta. Que tal entrar?' });
-      else setErroGeral(err.message || 'Não deu para criar a conta agora. Tente de novo.');
+      // Um código foi enviado há pouco: segue para a tela dele com o aviso do servidor
+      else if (err.status === 429) setVerificacao({ reenvioEmSegundos: 60, erro: err.message });
+      else setErroGeral(err.message || 'Não deu para enviar o código agora. Tente de novo.');
     } finally {
       setEnviando(false);
     }
   };
 
+  /** Cria a conta (com o código, quando há servidor) e leva ao onboarding. */
+  const concluir = async (codigoVerificacao) => {
+    const novo = await cadastrar({
+      nome: form.nome.trim(),
+      email: form.email.trim(),
+      senha: form.senha,
+      aceitarTermos: true,
+      codigoVerificacao,
+    });
+    salvarPerfil({ username: sugerirUsername(form.nome), onboardingConcluido: false }, novo);
+    navegar('onboarding');
+  };
+
+  const confirmarCodigo = async (codigo) => {
+    try {
+      await concluir(codigo);
+    } catch (err) {
+      // E-mail ocupado no meio do caminho ou regra do cadastro: volta para os dados com o aviso
+      if (err.status === 409) {
+        setVerificacao(null);
+        setErros({ email: 'Este e-mail já tem conta. Que tal entrar?' });
+        return;
+      }
+      throw err;
+    }
+  };
+
+  if (verificacao) {
+    return (
+      <AuthLayout onLogo={() => navegar('inicio')} frase="Conte o que você achou do último disco que ouviu.">
+        <VerificacaoCodigo
+          titulo="Confirme seu e-mail"
+          descricao="Digite o código de 4 números que enviamos para"
+          email={form.email.trim().toLowerCase()}
+          rotuloBotao="Confirmar e criar conta"
+          reenvioInicial={verificacao.reenvioEmSegundos}
+          avisoInicial={verificacao.aviso ? 'Código enviado. Confira sua caixa de entrada.' : ''}
+          erroInicial={verificacao.erro || ''}
+          onConfirmar={confirmarCodigo}
+          onReenviar={() => dados.enviarCodigoCadastro(form.email)}
+          onVoltar={() => setVerificacao(null)}
+          rotuloVoltar="Corrigir meus dados"
+        />
+      </AuthLayout>
+    );
+  }
+
   return (
     <AuthLayout onLogo={() => navegar('inicio')} frase="Conte o que você achou do último disco que ouviu.">
       <h1 className={styles.titulo}>Criar conta</h1>
-      <p className={styles.subtitulo}>Leva menos de um minuto.</p>
+      <p className={styles.subtitulo}>Leva menos de um minuto. Vamos mandar um código para confirmar seu e-mail.</p>
 
       <form className={styles.form} onSubmit={handleSubmit} noValidate>
         {erroGeral && (
@@ -102,7 +159,7 @@ export function CadastroPage({ navegar }) {
           valor={form.senha}
           onChange={(v) => mudar('senha', v)}
           erro={erros.senha}
-          ajuda="Pelo menos 8 caracteres."
+          ajuda="Pelo menos 8 caracteres, com letras e números."
           autoComplete="new-password"
         />
 
@@ -131,7 +188,7 @@ export function CadastroPage({ navegar }) {
         </div>
 
         <button type="submit" className={`btn btn-primary ${styles.botaoLargo}`} disabled={enviando}>
-          {enviando ? 'Criando conta...' : 'Criar conta'}
+          {enviando ? 'Enviando código...' : 'Continuar'}
         </button>
       </form>
 

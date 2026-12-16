@@ -3,6 +3,7 @@ package br.edu.ifba.riffreview.dto;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record UsuarioRequestDTO(
@@ -20,6 +21,12 @@ public record UsuarioRequestDTO(
 
         @NotNull(message = "É obrigatório aceitar os Termos de Uso e a Política de Privacidade.")
         Boolean aceitarTermos,
+
+        /** Código de 4 dígitos enviado para o e-mail (POST /api/auth/cadastro/codigo). */
+        @NotBlank(message = "Confirme seu e-mail com o código que enviamos.")
+        @Pattern(regexp = "\\d{4}", message = "O código tem 4 números.")
+        String codigoVerificacao,
+
 
         String bio,
         String artistasFavoritos,

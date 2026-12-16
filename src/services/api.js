@@ -241,4 +241,21 @@ export const api = {
   /** Devolve { token, tipo, expiraEmSegundos, usuario }. */
   login: (payload) =>
     request('/usuarios/login', { method: 'POST', body: JSON.stringify(payload) }),
+
+  /* ---------- códigos por e-mail ---------- */
+
+  /** Envia o código que confirma o e-mail do cadastro. Devolve { mensagem, reenvioEmSegundos, expiraEmMinutos }. */
+  enviarCodigoCadastro: (email) =>
+    request('/auth/cadastro/codigo', { method: 'POST', body: JSON.stringify({ email }) }),
+  /** Recuperação de senha: a resposta é a mesma, tenha ou não conta com o e-mail. */
+  solicitarCodigoSenha: (email) =>
+    request('/auth/senha/codigo', { method: 'POST', body: JSON.stringify({ email }) }),
+  /** Código certo devolve { tokenRedefinicao, expiraEmMinutos }. */
+  verificarCodigoSenha: (email, codigo) =>
+    request('/auth/senha/verificar', { method: 'POST', body: JSON.stringify({ email, codigo }) }),
+  redefinirSenha: (email, tokenRedefinicao, novaSenha) =>
+    request('/auth/senha/redefinir', {
+      method: 'POST',
+      body: JSON.stringify({ email, tokenRedefinicao, novaSenha }),
+    }),
 };

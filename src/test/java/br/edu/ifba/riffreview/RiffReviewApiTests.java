@@ -194,4 +194,47 @@ class RiffReviewApiTests {
         mockMvcComSeguranca().perform(get("/api/usuarios/999999999/rede"))
                 .andExpect(status().isNotFound());
     }
+    @Test
+    void cadastroSemCodigoDoEmailRetorna400() throws Exception {
+        mockMvcComSeguranca().perform(post("/api/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nome": "Teste", "email": "teste-sem-codigo@exemplo.com",
+                                 "senha": "senha1234", "aceitarTermos": true}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0]").value(org.hamcrest.Matchers.startsWith("codigoVerificacao")));
+    }
+
+    @Test
+    void recuperacaoDeSenhaComEmailDesconhecidoRespondeSemRevelar() throws Exception {
+        // Sem conta com o e-mail: nenhum e-mail sai, mas a resposta é a mesma de quem tem conta
+        mockMvcComSeguranca().perform(post("/api/auth/senha/codigo")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"ninguem-" + System.nanoTime() + "@exemplo.com\"}"))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.mensagem").value("Se houver uma conta com este e-mail, enviamos um código para ele."))
+                .andExpect(jsonPath("$.reenvioEmSegundos").value(60));
+    }
+
+    @Test
+    void codigoComFormatoErradoRetorna400() throws Exception {
+        mockMvcComSeguranca().perform(post("/api/auth/senha/verificar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"julia@exemplo.com\",\"codigo\":\"12345\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void codigoInexistenteNaoTrocaSenha() throws Exception {
+        mockMvcComSeguranca().perform(post("/api/auth/senha/verificar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"ninguem-" + System.nanoTime() + "@exemplo.com\",\"codigo\":\"1234\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Código incorreto ou expirado. Peça um novo código."));
+        mockMvcComSeguranca().perform(post("/api/auth/senha/redefinir")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"julia@exemplo.com\",\"tokenRedefinicao\":\"falso\",\"novaSenha\":\"novaSenha9\"}"))
+                .andExpect(status().isBadRequest());
+    }
 }

@@ -502,7 +502,26 @@ export function entrar(email, senha) {
   );
 }
 
-export function cadastrar({ nome, email, senha, aceitarTermos }) {
+/**
+ * Cadastro: primeiro o código chega no e-mail (enviarCodigoCadastro), depois a conta é criada
+ * com o código (cadastrar com codigoVerificacao). Sem servidor não há como mandar e-mail:
+ * devolve { semServidor: true } e o cadastro segue como conta local, só neste navegador.
+ */
+export function enviarCodigoCadastro(email) {
+  return tentandoApi(
+    () => api.enviarCodigoCadastro(email.trim()),
+    () => ({ semServidor: true }),
+  );
+}
+
+export function cadastrar({ nome, email, senha, aceitarTermos, codigoVerificacao }) {
+  // Com código, a conta é do banco: se a conexão cair agora, avisa em vez de criar uma conta local
+  if (codigoVerificacao) {
+    return apenasNaApi(async () => {
+      await api.cadastrarUsuario({ nome, email, senha, aceitarTermos, codigoVerificacao });
+      return entrarNaApi(email, senha);
+    });
+  }
   return tentandoApi(
     // Depois do cadastro já faz o login, para o onboarding poder salvar o perfil com o token
     async () => {
@@ -524,6 +543,35 @@ export function cadastrar({ nome, email, senha, aceitarTermos }) {
       return { id: conta.id, nome, email: emailNormal, origem: 'local' };
     },
   );
+}
+
+/* ---------- recuperação de senha ---------- */
+
+/** Rotas que só fazem sentido com o servidor: sem conexão, a mensagem diz isso claramente. */
+async function apenasNaApi(chamadaApi) {
+  try {
+    const resultado = await chamadaApi();
+    mudarConexao(false);
+    return resultado;
+  } catch (erro) {
+    if (ehErroDeConexao(erro)) {
+      throw new Error('Não conseguimos falar com o servidor. Verifique a conexão e tente de novo.');
+    }
+    throw erro;
+  }
+}
+
+/** Contas locais (criadas sem servidor) não têm e-mail confirmado, então só as do banco recuperam a senha. */
+export function solicitarCodigoSenha(email) {
+  return apenasNaApi(() => api.solicitarCodigoSenha(email.trim()));
+}
+
+export function verificarCodigoSenha(email, codigo) {
+  return apenasNaApi(() => api.verificarCodigoSenha(email.trim(), codigo));
+}
+
+export function redefinirSenha(email, tokenRedefinicao, novaSenha) {
+  return apenasNaApi(() => api.redefinirSenha(email.trim(), tokenRedefinicao, novaSenha));
 }
 
 /* ---------- gerenciar conta (RF07) ---------- */

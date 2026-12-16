@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { AuthLayout } from '../../components/AuthLayout/AuthLayout';
 import { useAuth } from '../../context/AuthContext';
-import { useUi } from '../../context/UiContext';
 import { CONTA_DEMO } from '../../data/exemplo';
 import { useConexao } from '../../hooks/useConexao';
 import { CampoSenha } from './CampoSenha';
@@ -10,7 +9,6 @@ import styles from './Auth.module.css';
 /** A5 · Entrar (tela cheia). */
 export function LoginPage({ navegar }) {
   const { entrar } = useAuth();
-  const { avisar } = useUi();
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState('');
@@ -67,9 +65,9 @@ export function LoginPage({ navegar }) {
           <button
             type="button"
             className={styles.linkVerde}
-            onClick={() => avisar('A recuperação de senha chega na próxima etapa.')}
+            onClick={() => navegar('recuperar-senha')}
           >
-            Esqueci minha senha
+            Esqueceu sua senha?
           </button>
         </div>
 

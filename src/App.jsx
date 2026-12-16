@@ -15,6 +15,7 @@ import { ArtistPage } from './pages/ArtistPage/ArtistPage';
 import { CadastroPage } from './pages/Auth/CadastroPage';
 import { LoginPage } from './pages/Auth/LoginPage';
 import { OnboardingPage } from './pages/Auth/OnboardingPage';
+import { RecuperarSenhaPage } from './pages/Auth/RecuperarSenhaPage';
 import { ConfiguracoesPage } from './pages/ConfiguracoesPage/ConfiguracoesPage';
 import { ConnectionsPage } from './pages/ConnectionsPage/ConnectionsPage';
 import { CreateReviewPage } from './pages/CreateReviewPage/CreateReviewPage';
@@ -28,7 +29,7 @@ import { WorkPage } from './pages/WorkPage/WorkPage';
 import * as dados from './services/dados';
 
 /** Telas de conta: sem cabeçalho e sem barra inferior (layout próprio, A1 a A9). */
-const PAGINAS_DE_CONTA = ['cadastro', 'entrar', 'onboarding'];
+const PAGINAS_DE_CONTA = ['cadastro', 'entrar', 'recuperar-senha', 'onboarding'];
 /** Parâmetros numéricos que vão para a URL. */
 const PARAMS_NUMERICOS = ['userId', 'artistaId', 'obraId', 'avaliacaoId'];
 
@@ -154,6 +155,8 @@ function RiffReviewApp() {
         return <CadastroPage navegar={navegar} />;
       case 'entrar':
         return <LoginPage navegar={navegar} />;
+      case 'recuperar-senha':
+        return <RecuperarSenhaPage navegar={navegar} />;
       case 'onboarding':
         return <OnboardingPage navegar={navegar} />;
       case 'explorar':
@@ -238,7 +241,7 @@ function RiffReviewApp() {
     return (
       <>
         {renderPagina()}
-        <LoginModal onCriarConta={() => navegar('cadastro')} />
+        <LoginModal onCriarConta={() => navegar('cadastro')} onEsqueciSenha={() => navegar('recuperar-senha')} />
       </>
     );
   }
@@ -295,7 +298,7 @@ function RiffReviewApp() {
         />
       )}
 
-      <LoginModal onCriarConta={() => navegar('cadastro')} />
+      <LoginModal onCriarConta={() => navegar('cadastro')} onEsqueciSenha={() => navegar('recuperar-senha')} />
     </div>
   );
 }

@@ -25,6 +25,7 @@ import java.time.LocalDateTime;
  * - Qualquer GET é público (o visitante pode ler avaliações, perfis, obras e pesquisar),
  *   exceto GET /api/usuarios/me, que devolve e-mail e nome do cadastro do usuário logado.
  * - Cadastro (POST /api/usuarios) e login (POST /api/usuarios/login) são públicos.
+ * - Códigos por e-mail (POST /api/auth/**: confirmar cadastro e recuperar senha) são públicos.
  * - Todo o resto (POST, PUT, DELETE) exige "Authorization: Bearer <token>".
  * - Sem sessão no servidor: cada requisição se identifica pelo token.
  */
@@ -52,6 +53,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/usuarios/me", "/api/usuarios/me/**").authenticated()
                         .requestMatchers(HttpMethod.GET, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/usuarios", "/api/usuarios/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(erros -> erros
