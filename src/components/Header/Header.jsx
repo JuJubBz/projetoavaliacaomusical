@@ -1,5 +1,5 @@
 import { nomePublico } from '../../utils/formatar';
-import { Bell, Plus, Search } from 'lucide-react';
+import { Bell, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useNotificacoes } from '../../context/NotificacoesContext';
@@ -11,11 +11,13 @@ import styles from './Header.module.css';
 
 /**
  * 5.1 · Cabeçalho do computador (fixo, 64 px) e 5.2 · barra superior do celular.
- * Visitante: + Avaliar (abre o popup de login), Entrar e Criar conta.
- * Logado: + Avaliar, sino com contagem e avatar com menu.
+ * No celular, notificações e nova avaliação ficam só na barra de baixo (BottomNav).
+ * Visitante: Entrar e Criar conta.
+ * Logado: sino com contagem e avatar com menu.
+ * Para avaliar: "O que você está ouvindo?" no Início, "Avaliar" nas páginas de obra e o + da barra do celular.
  */
 export function Header({ rotaAtual, navegar, onBuscar }) {
-  const { usuario, estaLogado, exigirLogin, sair } = useAuth();
+  const { usuario, estaLogado, sair } = useAuth();
   const { perfil } = useSocial();
   const { naoLidas } = useNotificacoes();
   const [termo, setTermo] = useState('');
@@ -88,7 +90,6 @@ export function Header({ rotaAtual, navegar, onBuscar }) {
     navegar(pagina, params);
   };
 
-  const avaliar = () => exigirLogin(() => navegar('criar'), 'avaliar');
 
   // RF32: abre a Central de notificações (E1)
   const abrirNotificacoes = () => navegar('notificacoes');
@@ -185,22 +186,12 @@ export function Header({ rotaAtual, navegar, onBuscar }) {
           )}
         </form>
 
-        {/* Celular: lupa e sino no topo */}
+        {/* Celular: só a lupa no topo (o sino fica na barra de baixo) */}
         <div className={styles.acoesCelular}>
           <button type="button" className={styles.icone} onClick={() => navegar('busca')} aria-label="Buscar">
             <Search size={22} />
           </button>
-          {estaLogado ? (
-            <button
-              type="button"
-              className={styles.icone}
-              onClick={abrirNotificacoes}
-              aria-label={`Notificações, ${naoLidas} não lidas`}
-            >
-              <Bell size={22} />
-              {naoLidas > 0 && <span className={styles.ponto} aria-hidden="true" />}
-            </button>
-          ) : (
+          {!estaLogado && (
             <button type="button" className={styles.entrarCelular} onClick={() => navegar('entrar')}>
               Entrar
             </button>
@@ -211,9 +202,6 @@ export function Header({ rotaAtual, navegar, onBuscar }) {
         <div className={styles.acoes}>
           {estaLogado ? (
             <>
-              <button type="button" className="btn btn-primary" onClick={avaliar}>
-                <Plus size={16} aria-hidden="true" /> Avaliar
-              </button>
               <button
                 type="button"
                 className={styles.sino}
@@ -274,9 +262,6 @@ export function Header({ rotaAtual, navegar, onBuscar }) {
             </>
           ) : (
             <>
-              <button type="button" className="btn btn-outline" onClick={avaliar}>
-                <Plus size={16} aria-hidden="true" /> Avaliar
-              </button>
               <button type="button" className={styles.entrar} onClick={() => navegar('entrar')}>
                 Entrar
               </button>

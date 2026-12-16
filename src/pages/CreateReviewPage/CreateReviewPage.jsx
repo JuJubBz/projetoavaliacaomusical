@@ -5,7 +5,6 @@ import { ReviewCard } from '../../components/ReviewCard/ReviewCard';
 import { useAuth } from '../../context/AuthContext';
 import { useSocial } from '../../context/SocialContext';
 import { useUi } from '../../context/UiContext';
-import { GENEROS } from '../../data/exemplo';
 import * as dados from '../../services/dados';
 import { reduzirImagem } from '../../utils/foto';
 import { ROTULOS_NOTA, nomeDoTipo, nomePublico } from '../../utils/formatar';
@@ -14,8 +13,6 @@ import styles from './CreateReviewPage.module.css';
 const MIN_TEXTO = 20;
 const MAX_TEXTO = 2000;
 const TAMANHO_MAX_IMAGEM = 5 * 1024 * 1024;
-
-const MANUAL_VAZIO = { titulo: '', tipo: 'ALBUM', artistaNome: '', genero: '', anoLancamento: '', capaUrl: '' };
 
 /** Transforma os campos da avaliação de volta na obra, para o modo de edição. */
 const obraDaAvaliacao = (a) => ({
@@ -47,7 +44,7 @@ function Passo({ numero, titulo, children }) {
 
 /**
  * C2 · Nova avaliação (e edição, quando recebe avaliacaoId).
- * 1. obra (busca no Deezer ou cadastro manual) · 2. nota · 3. opinião (20 a 2000 caracteres) · 4. imagem.
+ * 1. obra (busca no Deezer) · 2. nota · 3. opinião (20 a 2000 caracteres) · 4. imagem.
  * À direita, a prévia do card. Rodapé fixo com Cancelar e Publicar.
  */
 export function CreateReviewPage({ obraIdInicial, obraInicial, avaliacaoId, onPublicado, onCancelar, onEditarExistente }) {
@@ -59,11 +56,9 @@ export function CreateReviewPage({ obraIdInicial, obraInicial, avaliacaoId, onPu
 
   const [original, setOriginal] = useState(null);
   const [obra, setObra] = useState(obraInicial || null);
-  const [modoObra, setModoObra] = useState('busca');
   const [termo, setTermo] = useState('');
   const [resultados, setResultados] = useState(null);
   const [buscando, setBuscando] = useState(false);
-  const [manual, setManual] = useState(MANUAL_VAZIO);
   const [nota, setNota] = useState(0);
   const [notaHover, setNotaHover] = useState(0);
   const [texto, setTexto] = useState('');
@@ -164,11 +159,7 @@ export function CreateReviewPage({ obraIdInicial, obraInicial, avaliacaoId, onPu
 
   const tamanho = texto.trim().length;
   const erros = {
-    obra: !obra && modoObra === 'busca' ? 'Escolha o que você vai avaliar.' : '',
-    manual:
-      !obra && modoObra === 'manual' && (!manual.titulo.trim() || !manual.artistaNome.trim())
-        ? 'Preencha o título e o artista.'
-        : '',
+    obra: !obra ? 'Escolha o que você vai avaliar.' : '',
     nota: nota === 0 ? 'Escolha uma nota de 1 a 5.' : '',
     texto:
       tamanho < MIN_TEXTO
@@ -209,14 +200,7 @@ export function CreateReviewPage({ obraIdInicial, obraInicial, avaliacaoId, onPu
         resultado = await dados.atualizarAvaliacao(original, { nota, texto: texto.trim(), imagemUrl }, usuario);
         avisar('Avaliação atualizada');
       } else {
-        let obraFinal = obra;
-        if (!obraFinal) {
-          obraFinal = await dados.cadastrarObraManual({
-            ...manual,
-            anoLancamento: manual.anoLancamento ? Number(manual.anoLancamento) : null,
-          });
-        }
-        resultado = await dados.criarAvaliacao({ obra: obraFinal, nota, texto: texto.trim(), imagemUrl: imagem }, usuario);
+        resultado = await dados.criarAvaliacao({ obra, nota, texto: texto.trim(), imagemUrl: imagem }, usuario);
         avisar('Avaliação publicada');
       }
       onPublicado(resultado);
@@ -228,7 +212,7 @@ export function CreateReviewPage({ obraIdInicial, obraInicial, avaliacaoId, onPu
   };
 
   // Prévia: monta uma avaliação com o que já foi preenchido
-  const obraPrevia = obra || (modoObra === 'manual' ? { ...manual, cor: '#2e4a3b' } : null);
+  const obraPrevia = obra;
   const previa = {
     id: 'previa',
     obraTitulo: obraPrevia?.titulo || 'Título da obra',
@@ -278,29 +262,7 @@ export function CreateReviewPage({ obraIdInicial, obraInicial, avaliacaoId, onPu
               </div>
             ) : (
               <>
-                <div className={styles.alternar} role="tablist">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={modoObra === 'busca'}
-                    className={modoObra === 'busca' ? styles.alternarAtivo : ''}
-                    onClick={() => setModoObra('busca')}
-                  >
-                    Buscar no Deezer
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={modoObra === 'manual'}
-                    className={modoObra === 'manual' ? styles.alternarAtivo : ''}
-                    onClick={() => setModoObra('manual')}
-                  >
-                    Cadastrar manualmente
-                  </button>
-                </div>
-
-                {modoObra === 'busca' ? (
-                  <>
+                <>
                     <form className={styles.busca} onSubmit={buscar} role="search">
                       <Search size={18} aria-hidden="true" />
                       <input
@@ -316,10 +278,7 @@ export function CreateReviewPage({ obraIdInicial, obraInicial, avaliacaoId, onPu
 
                     {resultados && resultados.length === 0 && (
                       <p className={styles.ajuda}>
-                        Nada encontrado.{' '}
-                        <button type="button" className={styles.linkVerde} onClick={() => setModoObra('manual')}>
-                          Cadastrar manualmente
-                        </button>
+                        Nada encontrado. Tente outro nome ou busque pelo artista.
                       </p>
                     )}
 
@@ -348,55 +307,10 @@ export function CreateReviewPage({ obraIdInicial, obraInicial, avaliacaoId, onPu
                         ))}
                       </ul>
                     )}
-                  </>
-                ) : (
-                  <div className={styles.manual}>
-                    <label className={styles.campo}>
-                      Título
-                      <input value={manual.titulo} onChange={(e) => setManual({ ...manual, titulo: e.target.value })} />
-                    </label>
-                    <label className={styles.campo}>
-                      Artista
-                      <input
-                        value={manual.artistaNome}
-                        onChange={(e) => setManual({ ...manual, artistaNome: e.target.value })}
-                      />
-                    </label>
-                    <label className={styles.campo}>
-                      Tipo
-                      <select value={manual.tipo} onChange={(e) => setManual({ ...manual, tipo: e.target.value })}>
-                        <option value="ALBUM">Álbum</option>
-                        <option value="MUSICA">Música</option>
-                      </select>
-                    </label>
-                    <label className={styles.campo}>
-                      Gênero
-                      <select value={manual.genero} onChange={(e) => setManual({ ...manual, genero: e.target.value })}>
-                        <option value="">Escolha</option>
-                        {GENEROS.map((g) => (
-                          <option key={g}>{g}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className={styles.campo}>
-                      Ano
-                      <input
-                        type="number"
-                        min="1900"
-                        max={new Date().getFullYear()}
-                        value={manual.anoLancamento}
-                        onChange={(e) => setManual({ ...manual, anoLancamento: e.target.value })}
-                      />
-                    </label>
-                    <label className={styles.campo}>
-                      Link da capa (opcional)
-                      <input value={manual.capaUrl} onChange={(e) => setManual({ ...manual, capaUrl: e.target.value })} />
-                    </label>
-                  </div>
-                )}
+                </>
               </>
             )}
-            {tentou && (erros.obra || erros.manual) && <p className={styles.erro}>{erros.obra || erros.manual}</p>}
+            {tentou && erros.obra && <p className={styles.erro}>{erros.obra}</p>}
 
             {jaAvaliou && (
               <div className={styles.aviso}>

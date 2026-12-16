@@ -417,13 +417,6 @@ export function buscarObra(id) {
   );
 }
 
-export function cadastrarObraManual(dados) {
-  return gravando(
-    () => api.cadastrarObraManual(dados),
-    async () => ({ ...dados, id: `manual-${Date.now()}`, ano: dados.anoLancamento, cor: '#2e4a3b' }),
-  );
-}
-
 /* ---------- contas ---------- */
 
 async function hashSenha(senha) {

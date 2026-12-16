@@ -132,32 +132,6 @@
   text-decoration: underline;
 }
 
-.alternar {
-  display: inline-flex;
-  align-self: flex-start;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--neutro-borda);
-  border-radius: var(--radius-full);
-  background: var(--neutro-branco);
-}
-
-.alternar button {
-  min-height: 34px;
-  padding: 0 14px;
-  border: none;
-  border-radius: var(--radius-full);
-  background: none;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.alternar .alternarAtivo {
-  background: var(--neutro-preto);
-  color: var(--neutro-branco);
-  font-weight: 600;
-}
-
 .busca {
   display: flex;
   align-items: center;
@@ -234,38 +208,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.manual {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
-}
-
-@media (min-width: 600px) {
-  .manual {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-.campo {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.campo input,
-.campo select {
-  height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--neutro-borda);
-  border-radius: 10px;
-  background: var(--neutro-branco);
-  font: inherit;
-  font-weight: 400;
-  font-size: 14px;
 }
 
 .estrelas {
@@ -453,8 +395,4 @@
 /* Obra escolhida e prévia do card aparecem suave */
 .obraEscolhida {
   animation: global(rr-aparecer) var(--dur-lenta) var(--curva-saida) both;
-}
-
-.alternar button {
-  transition: background-color var(--dur-media) var(--curva-saida), color var(--dur-media) ease;
 }

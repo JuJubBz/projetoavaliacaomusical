@@ -42,17 +42,6 @@
   color: var(--neutro-preto);
 }
 
-.ponto {
-  position: absolute;
-  top: 9px;
-  right: 9px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--verde-600);
-  border: 2px solid var(--neutro-branco);
-}
-
 .entrarCelular {
   border: none;
   background: none;
@@ -321,10 +310,6 @@
 }
 
 /* Bolinha de notificação nova */
-.ponto {
-  animation: global(rr-pulsar) var(--dur-media) ease-out;
-}
-
 @media (min-width: 768px) {
   /* Links do topo: o sublinhado verde troca de lugar com transição */
   .link {

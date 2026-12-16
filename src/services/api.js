@@ -166,8 +166,6 @@ export const api = {
   buscarObraPorId: (id) => request(`/obras/${id}`),
   buscarObraDetalhe: (id, ordem = 'recentes', page = 0, size = 20) =>
     request(`/obras/${id}/detalhe?ordem=${encodeURIComponent(ordem)}&page=${page}&size=${size}`),
-  cadastrarObraManual: (payload) =>
-    request('/obras/manual', { method: 'POST', body: JSON.stringify(payload) }),
 
   // === Artistas (Perfil do Artista) ===
   listarArtistas: () => request('/artistas'),

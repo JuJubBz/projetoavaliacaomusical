@@ -122,8 +122,9 @@
 
 /* ---------- logado: barra de avaliar ---------- */
 
+/* No celular quem abre a nova avaliação é o + da barra de baixo (BottomNav, abaixo de 768 px) */
 .barraAvaliar {
-  display: flex;
+  display: none;
   align-items: center;
   gap: 12px;
   padding: 10px 10px 10px 12px;
@@ -144,12 +145,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-@media (max-width: 480px) {
-  .barraAvaliar .btn {
-    display: none;
-  }
 }
 
 /* ---------- abas ---------- */
@@ -373,4 +368,10 @@
 
 .aba:active {
   transform: scale(0.98);
+}
+
+@media (min-width: 768px) {
+  .barraAvaliar {
+    display: flex;
+  }
 }
