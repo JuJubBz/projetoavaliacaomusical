@@ -13,7 +13,7 @@ public interface ObraIService {
 
     ObraResponseDTO findById(Long id);
 
-    ObraDetalheResponseDTO findDetalheById(Long id, String ordem);
+    ObraDetalheResponseDTO findDetalheById(Long id, String ordem, int pagina, int tamanho);
 
     ObraResponseDTO cadastrarManual(ObraManualRequestDTO dto);
 }

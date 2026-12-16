@@ -10,5 +10,5 @@ public interface ArtistaIService {
 
     List<ArtistaResponseDTO> findAll();
 
-    ArtistaDetalheResponseDTO findDetalheById(Long id);
+    ArtistaDetalheResponseDTO findDetalheById(Long id, int pagina, int tamanho);
 }

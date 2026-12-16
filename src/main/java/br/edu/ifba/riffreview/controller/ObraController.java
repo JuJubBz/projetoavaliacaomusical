@@ -37,8 +37,10 @@ public class ObraController {
     @GetMapping("/{id}/detalhe")
     public ResponseEntity<ObraDetalheResponseDTO> findDetalheById(
             @PathVariable Long id,
-            @RequestParam(defaultValue = "recentes") String ordem) {
-        return ResponseEntity.ok(obraService.findDetalheById(id, ordem));
+            @RequestParam(defaultValue = "recentes") String ordem,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(obraService.findDetalheById(id, ordem, page, size));
     }
 
     @PostMapping(path = "/manual", consumes = MediaType.APPLICATION_JSON_VALUE)

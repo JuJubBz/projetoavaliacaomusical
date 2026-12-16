@@ -6,6 +6,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -14,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.Optional;
 
@@ -31,11 +33,21 @@ public class JwtService {
     private final SecretKey chave;
     private final Duration validade;
 
+    @Autowired
     public JwtService(
             @Value("${riffreview.jwt.secret:}") String segredo,
-            @Value("${riffreview.jwt.expiracao-horas:24}") long expiracaoHoras) {
-        this.chave = criarChave(segredo);
+            @Value("${riffreview.jwt.expiracao-horas:24}") long expiracaoHoras,
+            @Value("${spring.profiles.active:}") String perfisAtivos) {
+        boolean producao = Arrays.stream(perfisAtivos.split(","))
+                .map(String::trim)
+                .anyMatch("prod"::equalsIgnoreCase);
+        this.chave = criarChave(segredo, producao);
         this.validade = Duration.ofHours(expiracaoHoras);
+    }
+
+    /** Construtor simples mantido para testes unitários e uso fora do Spring. */
+    public JwtService(String segredo, long expiracaoHoras) {
+        this(segredo, expiracaoHoras, "");
     }
 
     /** Cria um token para o usuário informado. */
@@ -68,9 +80,12 @@ public class JwtService {
         return validade.toSeconds();
     }
 
-    private static SecretKey criarChave(String segredo) {
+    private static SecretKey criarChave(String segredo, boolean producao) {
         if (segredo != null && segredo.getBytes(StandardCharsets.UTF_8).length >= TAMANHO_MINIMO_CHAVE) {
             return Keys.hmacShaKeyFor(segredo.getBytes(StandardCharsets.UTF_8));
+        }
+        if (producao) {
+            throw new IllegalStateException("Em produção, configure JWT_SECRET com pelo menos 32 bytes.");
         }
         // Sem chave configurada (ex.: testes ou primeira execução): gera uma aleatória.
         // Os tokens deixam de valer quando o servidor reinicia.

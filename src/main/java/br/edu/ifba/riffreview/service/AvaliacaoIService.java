@@ -4,19 +4,22 @@ import br.edu.ifba.riffreview.dto.AvaliacaoRequestDTO;
 import br.edu.ifba.riffreview.dto.AvaliacaoResponseDTO;
 import br.edu.ifba.riffreview.dto.AvaliacaoUpdateRequestDTO;
 import br.edu.ifba.riffreview.entity.TipoObra;
+import org.springframework.data.domain.Page;
 
 import java.util.List;
 
 /** Contrato da camada de regras de negócio de Avaliações (Cards). */
 public interface AvaliacaoIService {
 
-    List<AvaliacaoResponseDTO> listar(TipoObra tipo, String genero, Integer notaMin, String ordem);
+    Page<AvaliacaoResponseDTO> listar(TipoObra tipo, String genero, Integer notaMin, String ordem, int pagina, int tamanho);
 
     AvaliacaoResponseDTO findById(Long id);
 
-    List<AvaliacaoResponseDTO> findByAutorId(Long autorId);
+    Page<AvaliacaoResponseDTO> findByAutorId(Long autorId, int pagina, int tamanho);
 
-    List<AvaliacaoResponseDTO> findByObraId(Long obraId);
+    Page<AvaliacaoResponseDTO> findByObraId(Long obraId, int pagina, int tamanho, String ordem);
+
+    Page<AvaliacaoResponseDTO> findByArtistaId(Long artistaId, int pagina, int tamanho);
 
     AvaliacaoResponseDTO save(AvaliacaoRequestDTO dto, Long autorId);
 

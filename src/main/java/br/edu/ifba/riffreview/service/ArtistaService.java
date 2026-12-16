@@ -5,6 +5,7 @@ import br.edu.ifba.riffreview.dto.ArtistaResponseDTO;
 import br.edu.ifba.riffreview.dto.AvaliacaoResponseDTO;
 import br.edu.ifba.riffreview.dto.ObraResponseDTO;
 import br.edu.ifba.riffreview.entity.Artista;
+import br.edu.ifba.riffreview.entity.Avaliacao;
 import br.edu.ifba.riffreview.entity.TipoObra;
 import br.edu.ifba.riffreview.exception.RecursoNaoEncontradoException;
 import br.edu.ifba.riffreview.mapper.ArtistaMapper;
@@ -14,6 +15,10 @@ import br.edu.ifba.riffreview.repository.ArtistaRepository;
 import br.edu.ifba.riffreview.repository.AvaliacaoRepository;
 import br.edu.ifba.riffreview.repository.ObraRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,7 +52,7 @@ public class ArtistaService implements ArtistaIService {
 
     @Override
     @Transactional(readOnly = true)
-    public ArtistaDetalheResponseDTO findDetalheById(Long id) {
+    public ArtistaDetalheResponseDTO findDetalheById(Long id, int pagina, int tamanho) {
         Artista artista = artistaRepository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Artista não encontrado: " + id));
 
@@ -70,9 +75,12 @@ public class ArtistaService implements ArtistaIService {
                         avaliacaoRepository.contarPorObra(o.getId())))
                 .toList();
 
-        List<AvaliacaoResponseDTO> avaliacoes = avaliacaoMapper.toResponseList(
-                avaliacaoRepository.findByObraArtistaIdOrderByCriadoEmDesc(id));
+        Pageable pageable = PageRequest.of(Math.max(0, pagina), Math.min(Math.max(tamanho, 1), 100),
+                Sort.by(Sort.Direction.DESC, "criadoEm", "id"));
+        Page<Avaliacao> paginaAvaliacoes = avaliacaoRepository.findByObraArtistaId(id, pageable);
+        List<AvaliacaoResponseDTO> avaliacoes = avaliacaoMapper.toResponseList(paginaAvaliacoes.getContent());
 
-        return new ArtistaDetalheResponseDTO(artistaDto, albuns, musicas, avaliacoes);
+        return new ArtistaDetalheResponseDTO(artistaDto, albuns, musicas, avaliacoes,
+                paginaAvaliacoes.getNumber(), paginaAvaliacoes.getTotalPages(), paginaAvaliacoes.hasNext());
     }
 }

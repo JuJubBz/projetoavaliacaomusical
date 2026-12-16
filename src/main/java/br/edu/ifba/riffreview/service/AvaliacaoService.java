@@ -14,6 +14,10 @@ import br.edu.ifba.riffreview.repository.AvaliacaoRepository;
 import br.edu.ifba.riffreview.repository.ObraRepository;
 import br.edu.ifba.riffreview.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,14 +40,13 @@ public class AvaliacaoService implements AvaliacaoIService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<AvaliacaoResponseDTO> listar(TipoObra tipo, String genero, Integer notaMin, String ordem) {
+    public Page<AvaliacaoResponseDTO> listar(TipoObra tipo, String genero, Integer notaMin, String ordem, int pagina, int tamanho) {
         String generoLimpo = (genero == null || genero.isBlank()) ? "" : genero.trim();
         Sort sort = "mais_votadas".equalsIgnoreCase(ordem)
-                ? Sort.by(Sort.Direction.DESC, "curtidas", "criadoEm")
-                : Sort.by(Sort.Direction.DESC, "criadoEm");
-
-        return avaliacaoMapper.toResponseList(
-                avaliacaoRepository.filtrar(tipo, generoLimpo, notaMin, sort));
+                ? Sort.by(Sort.Direction.DESC, "curtidas", "criadoEm", "id")
+                : Sort.by(Sort.Direction.DESC, "criadoEm", "id");
+        Pageable pageable = PageRequest.of(Math.max(0, pagina), limitarTamanho(tamanho), sort);
+        return mapearPagina(avaliacaoRepository.filtrar(tipo, generoLimpo, notaMin, pageable), pageable);
     }
 
     @Override
@@ -54,14 +57,26 @@ public class AvaliacaoService implements AvaliacaoIService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<AvaliacaoResponseDTO> findByAutorId(Long autorId) {
-        return avaliacaoMapper.toResponseList(avaliacaoRepository.findByAutorIdOrderByCriadoEmDesc(autorId));
+    public Page<AvaliacaoResponseDTO> findByAutorId(Long autorId, int pagina, int tamanho) {
+        Pageable pageable = pageableRecente(pagina, tamanho);
+        return mapearPagina(avaliacaoRepository.findByAutorId(autorId, pageable), pageable);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<AvaliacaoResponseDTO> findByObraId(Long obraId) {
-        return avaliacaoMapper.toResponseList(avaliacaoRepository.findByObraIdOrderByCriadoEmDesc(obraId));
+    public Page<AvaliacaoResponseDTO> findByObraId(Long obraId, int pagina, int tamanho, String ordem) {
+        Sort sort = "mais_votadas".equalsIgnoreCase(ordem)
+                ? Sort.by(Sort.Direction.DESC, "curtidas", "criadoEm", "id")
+                : Sort.by(Sort.Direction.DESC, "criadoEm", "id");
+        Pageable pageable = PageRequest.of(Math.max(0, pagina), limitarTamanho(tamanho), sort);
+        return mapearPagina(avaliacaoRepository.findByObraId(obraId, pageable), pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<AvaliacaoResponseDTO> findByArtistaId(Long artistaId, int pagina, int tamanho) {
+        Pageable pageable = pageableRecente(pagina, tamanho);
+        return mapearPagina(avaliacaoRepository.findByObraArtistaId(artistaId, pageable), pageable);
     }
 
     @Override
@@ -131,5 +146,18 @@ public class AvaliacaoService implements AvaliacaoIService {
     private Avaliacao buscarOuFalhar(Long id) {
         return avaliacaoRepository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Avaliação não encontrada: " + id));
+    }
+
+    private static int limitarTamanho(int tamanho) {
+        return Math.min(Math.max(tamanho, 1), 100);
+    }
+
+    private static Pageable pageableRecente(int pagina, int tamanho) {
+        return PageRequest.of(Math.max(0, pagina), limitarTamanho(tamanho),
+                Sort.by(Sort.Direction.DESC, "criadoEm", "id"));
+    }
+
+    private Page<AvaliacaoResponseDTO> mapearPagina(Page<Avaliacao> pagina, Pageable pageable) {
+        return new PageImpl<>(avaliacaoMapper.toResponseList(pagina.getContent()), pageable, pagina.getTotalElements());
     }
 }

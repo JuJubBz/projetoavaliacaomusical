@@ -64,7 +64,7 @@ Ler e pesquisar é livre. Tudo que grava algo no banco pede login.
 
 ## Tecnologias
 
-- **Back-end:** Java 25 (LTS), Spring Boot 4.2, Spring Web MVC, Spring Data JPA, Bean Validation, Lombok e banco H2 em memória (`br.edu.ifba.riffreview`).
+- **Back-end:** Java 25 (LTS), Spring Boot 4.2, Spring Web MVC, Spring Data JPA, Bean Validation, Lombok e PostgreSQL. O H2 está disponível como dependência, mas a configuração padrão usa PostgreSQL.
 - **Front-end:** React 19, Vite, JavaScript (ES Modules), HTML5 e CSS3 puro com abordagem **Mobile First**.
 
 ## O que foi implementado
@@ -94,3 +94,11 @@ Dê um duplo clique no arquivo **`iniciar-riffreview.bat`** na raiz do projeto. 
 ### Opção manual
 1. **Back-end:** `./mvnw.cmd spring-boot:run`
 2. **Front-end:** `npm install` (na primeira vez) e `npm run dev`
+
+### Configuração do banco e do JWT
+
+O back-end lê `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` e `JWT_SECRET` do ambiente ou do arquivo `.env` na raiz. Um modelo sem credenciais está em `.env.example`. A configuração padrão conecta ao PostgreSQL local em `localhost:5432/riffreview`.
+
+No perfil local, se `JWT_SECRET` estiver vazio, o back-end gera uma chave temporária e os tokens deixam de valer quando o servidor reinicia. Em produção, ative `SPRING_PROFILES_ACTIVE=prod` e configure `JWT_SECRET` com pelo menos 32 bytes; a API não inicia sem essa chave.
+
+As listagens de avaliações retornam até 20 itens por chamada por padrão. Use os parâmetros `page` (a partir de 0) e `size` (1 a 100) para avançar. As respostas incluem os cabeçalhos `X-Has-Next`, `X-Total-Elements`, `X-Total-Pages`, `X-Page` e `X-Size`.

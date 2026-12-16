@@ -27,7 +27,8 @@ public class ArtistaController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ArtistaDetalheResponseDTO> findDetalheById(@PathVariable Long id) {
-        return ResponseEntity.ok(artistaService.findDetalheById(id));
+    public ResponseEntity<ArtistaDetalheResponseDTO> findDetalheById(@PathVariable Long id,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(artistaService.findDetalheById(id, page, size));
     }
 }

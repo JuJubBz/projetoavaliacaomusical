@@ -17,10 +17,13 @@ import br.edu.ifba.riffreview.repository.ArtistaRepository;
 import br.edu.ifba.riffreview.repository.AvaliacaoRepository;
 import br.edu.ifba.riffreview.repository.ObraRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -60,36 +63,36 @@ public class ObraService implements ObraIService {
 
     @Override
     @Transactional(readOnly = true)
-    public ObraDetalheResponseDTO findDetalheById(Long id, String ordem) {
+    public ObraDetalheResponseDTO findDetalheById(Long id, String ordem, int pagina, int tamanho) {
         Obra obra = buscarOuFalhar(id);
         ObraResponseDTO obraDto = obraMapper.toResponse(
                 obra,
                 avaliacaoRepository.calcularMediaPorObra(id),
                 avaliacaoRepository.contarPorObra(id));
 
-        List<Avaliacao> listaBruta = avaliacaoRepository.findByObraIdOrderByCriadoEmDesc(id);
-
         Map<Integer, Long> distribuicao = new LinkedHashMap<>();
         for (int estrela = 5; estrela >= 1; estrela--) {
-            final int alvo = estrela;
-            long qtd = listaBruta.stream().filter(a -> a.getNota() != null && a.getNota() == alvo).count();
-            distribuicao.put(estrela, qtd);
+            distribuicao.put(estrela, 0L);
+        }
+        for (Object[] linha : avaliacaoRepository.contarPorNotaDaObra(id)) {
+            if (linha[0] instanceof Integer nota && distribuicao.containsKey(nota)) {
+                distribuicao.put(nota, (Long) linha[1]);
+            }
         }
 
-        List<Avaliacao> listaOrdenada = "mais_votadas".equalsIgnoreCase(ordem)
-                ? listaBruta.stream()
-                        .sorted(Comparator.comparing(Avaliacao::getCurtidas, Comparator.nullsFirst(Comparator.reverseOrder()))
-                                .thenComparing(Avaliacao::getCriadoEm, Comparator.nullsFirst(Comparator.reverseOrder())))
-                        .toList()
-                : listaBruta;
-
-        List<AvaliacaoResponseDTO> avaliacoesDto = avaliacaoMapper.toResponseList(listaOrdenada);
+        Sort sort = "mais_votadas".equalsIgnoreCase(ordem)
+                ? Sort.by(Sort.Direction.DESC, "curtidas", "criadoEm", "id")
+                : Sort.by(Sort.Direction.DESC, "criadoEm", "id");
+        Pageable pageable = PageRequest.of(Math.max(0, pagina), Math.min(Math.max(tamanho, 1), 100), sort);
+        Page<Avaliacao> paginaBruta = avaliacaoRepository.findByObraId(id, pageable);
+        List<AvaliacaoResponseDTO> avaliacoesDto = avaliacaoMapper.toResponseList(paginaBruta.getContent());
 
         List<DeezerFaixaDTO> faixas = (obra.getTipo() == TipoObra.ALBUM && obra.getDeezerId() != null)
                 ? deezerService.buscarFaixasDoAlbum(obra.getDeezerId())
                 : List.of();
 
-        return new ObraDetalheResponseDTO(obraDto, distribuicao, faixas, avaliacoesDto);
+        return new ObraDetalheResponseDTO(obraDto, distribuicao, faixas, avaliacoesDto,
+                paginaBruta.getNumber(), paginaBruta.getTotalPages(), paginaBruta.hasNext());
     }
 
     @Override

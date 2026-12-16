@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -107,6 +108,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiError> handleRotaInexistente(NoResourceFoundException ex, HttpServletRequest req) {
         return build(HttpStatus.NOT_FOUND, "Rota não encontrada: " + req.getRequestURI(), req, List.of());
+    }
+
+    @ExceptionHandler(DataAccessResourceFailureException.class)
+    public ResponseEntity<ApiError> handleBancoIndisponivel(DataAccessResourceFailureException ex, HttpServletRequest req) {
+        log.warn("Banco indisponível durante {}", req.getRequestURI());
+        return build(HttpStatus.SERVICE_UNAVAILABLE, "Serviço temporariamente indisponível.", req, List.of());
     }
 
     @ExceptionHandler(Exception.class)
